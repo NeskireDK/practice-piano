@@ -40,6 +40,15 @@ ops/install.sh                  # web server and port firewall
 | `PORT` | Port the web server listens on (plain HTTP) |
 | `APP_ROOT` | Folder for builds and instrument sounds, writable by your user |
 | `TRAEFIK_ADDR` | IP of your reverse proxy, the only other machine allowed to connect |
+| `MIDI_LIBRARY_DIR` | Optional. Absolute path of a folder with your own MIDI files |
+
+### Use your own songs
+
+Set `MIDI_LIBRARY_DIR` and run `ops/install.sh` again. The song list and the home page then show the `.mid` and `.midi` files in that folder and its subfolders **instead of** the built-in songs. Leave the line out to get the built-in songs back.
+
+- `Yiruma/Kiss the Rain.mid` is listed as "Kiss the Rain - Yiruma". A file added later shows up when the page is reloaded.
+- The folder is shared read-only. Other file types, and any name starting with `_` or `.`, are never served.
+- Everyone who can open the app can download these files, so only share songs you are allowed to share.
 
 Update with `ops/deploy.sh`, go back with `ops/deploy.sh --rollback`. `/version.txt` shows the commit being served.
 

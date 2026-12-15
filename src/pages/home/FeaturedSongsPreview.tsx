@@ -1,18 +1,12 @@
+import { useFeaturedSongs } from '@/features/data/library'
 import { usePlayer } from '@/features/player'
 import { SongPreview } from '@/features/SongPreview/SongPreview'
 import { useEventListener, useOnUnmount, usePlayerState } from '@/hooks'
 import useDelayedFlag from '@/hooks/useDelayedFlag'
 import { Pause, Play } from '@/icons'
-import type { SongSource } from '@/types'
 import clsx from 'clsx'
 import { ChevronDown } from 'lucide-react'
 import { useState } from 'react'
-
-const FEATURED_SONGS: { [id: string]: { source: SongSource; id: string } } = {
-  gymnopedie: { source: 'builtin', id: 'gymnopedie-no1.mid' },
-  ode: { source: 'builtin', id: 'ode-to-joy.mid' },
-  canon: { source: 'builtin', id: 'canon-in-d.mid' },
-}
 
 export function FeaturedSongsPreview({
   marginTop = 0,
@@ -22,8 +16,9 @@ export function FeaturedSongsPreview({
   className?: string
 }) {
   const playerState = usePlayerState()
-  const [currentSong, setCurrentSong] = useState<keyof typeof FEATURED_SONGS>('ode')
-  const { id: songId, source } = FEATURED_SONGS[currentSong]
+  const featuredSongs = useFeaturedSongs()
+  const [selectedId, setSelectedId] = useState<string>()
+  const currentSong = featuredSongs.find((song) => song.id === selectedId) ?? featuredSongs[0]
   const showPlaceholder = !playerState.canPlay
   const showSpinner = useDelayedFlag(showPlaceholder, 300)
   const player = usePlayer()
@@ -48,7 +43,7 @@ export function FeaturedSongsPreview({
       )}
       style={{ marginTop }}
     >
-      <SongPreview songId={songId} source={source} />
+      {currentSong && <SongPreview songId={currentSong.id} source={currentSong.source} />}
       {showPlaceholder && (
         <div className="absolute inset-0 flex items-center justify-center bg-[#2e2e2e]">
           {showSpinner && (
@@ -71,14 +66,16 @@ export function FeaturedSongsPreview({
         </div>
         <div className="relative text-white">
           <select
-            className="appearance-none rounded bg-gray-700 py-1.5 pr-8 pl-3 text-sm font-medium text-gray-200 transition hover:bg-gray-600"
+            className="max-w-60 appearance-none truncate rounded bg-gray-700 py-1.5 pr-8 pl-3 text-sm font-medium text-gray-200 transition hover:bg-gray-600"
             onChange={(e) => {
-              setCurrentSong(e.target.value as any)
+              setSelectedId(e.target.value)
             }}
           >
-            <option value="ode">Ode to Joy</option>
-            <option value="canon">Canon in D</option>
-            <option value="gymnopedie">Gymnopédie No.1</option>
+            {featuredSongs.map((song) => (
+              <option key={song.id} value={song.id}>
+                {song.title}
+              </option>
+            ))}
           </select>
           <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-gray-300">
             <ChevronDown className="h-4 w-4" />

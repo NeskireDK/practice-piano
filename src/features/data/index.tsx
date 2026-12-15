@@ -4,8 +4,12 @@ import { base64ToBytes, peek } from '@/utils'
 import type { SWRResponse } from 'swr'
 import useSWRImmutable from 'swr/immutable'
 import * as persistence from '../persist/persistence'
+import { midiLibraryUrl } from './midi-library'
 
 async function handleSong(response: Response): Promise<Song> {
+  if (!response.ok) {
+    throw new Error(`Could not load song: HTTP ${response.status}`)
+  }
   return response.arrayBuffer().then((buf) => parseMidi(new Uint8Array(buf)))
 }
 
@@ -22,6 +26,8 @@ async function fetchSong(id: string, source: SongSource): Promise<Song> {
   if (source === 'builtin') {
     const url = getBuiltinSongUrl(id)
     return fetch(url).then(handleSong)
+  } else if (source === 'library') {
+    return fetch(midiLibraryUrl(id)).then(handleSong)
   } else if (source === 'base64') {
     return getBase64Song(id)
   } else if (source === 'local') {

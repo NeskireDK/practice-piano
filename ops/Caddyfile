@@ -17,9 +17,18 @@
 	header @soundfonts Cache-Control "public, max-age=2592000"
 
 	@page {
-		not path /assets/* /soundfonts/* /music/* /images/* /effects/*
+		not path /library/* /assets/* /soundfonts/* /music/* /images/* /effects/*
 		not file
 	}
 	rewrite @page /index.html
+
+	handle_path /library/* {
+		root * {$MIDI_LIBRARY_DIR:/nonexistent}
+		@other not path */ *.mid *.midi
+		respond @other 404
+		file_server browse {
+			hide _* .*
+		}
+	}
 	file_server
 }
