@@ -7,6 +7,8 @@ echo "$COMMIT" > build/client/version.txt
 {
   printf '\n## Leland music font\n\n'
   cat src/styles/fonts/Leland/OFL.txt
+  printf '\n## tailwindcss (generated styles)\n\n'
+  cat node_modules/tailwindcss/LICENSE
 } >> build/client/third-party-licenses.txt
 cp LICENSE build/client/LICENSE.txt
 cp scripts/soundfonts.json build/client/soundfonts.json

@@ -46,14 +46,16 @@ prune_releases() {
 }
 
 if [[ "${1:-}" == --rollback ]]; then
-  target="$(readlink previous)" || { echo "no previous build to roll back to" >&2; exit 1; }
+  target="$(readlink previous)" && [[ "$target" != "$(readlink current)" ]] || { echo "no previous build to roll back to" >&2; exit 1; }
   activate "$target"
 else
   tag="${1:-$(gh release list -R "$REPO" --limit 50 --json tagName,createdAt \
     --jq '[.[] | select(.tagName | startswith("build-"))] | max_by(.createdAt).tagName // empty')}"
   [[ "$tag" =~ ^build-[0-9]+$ ]] || { echo "no build release found (got '$tag')" >&2; exit 1; }
   gh release download "$tag" -R "$REPO" -p practice-piano.tar.gz -D "$work"
-  gh attestation verify "$work/practice-piano.tar.gz" -R "$REPO" --source-ref refs/heads/main
+  commit="$(gh api "repos/$REPO/commits/$tag" --jq .sha)"
+  gh attestation verify "$work/practice-piano.tar.gz" -R "$REPO" --source-ref refs/heads/main \
+    --source-digest "$commit" --signer-workflow "$REPO/.github/workflows/build.yml" --deny-self-hosted-runners
   mkdir "$work/app"
   tar -xzf "$work/practice-piano.tar.gz" --no-same-owner -C "$work/app"
   sync_soundfonts "$work/app/soundfonts.json"

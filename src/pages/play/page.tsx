@@ -106,7 +106,7 @@ function SongNotFound({ songTitle, onGoBack }: { songTitle?: string; onGoBack: (
 export default function PlaySongPage() {
   const [searchParams, _setSearchParams] = useSearchParams()
   const navigate = useNavigate()
-  let { source, id, recording }: { source: SongSource; id: string; recording?: string } =
+  const { source, id, recording }: { source: SongSource; id: string; recording?: string } =
     Object.fromEntries(searchParams) as any
 
   // If source or id is messed up, redirect to the homepage
@@ -114,7 +114,6 @@ export default function PlaySongPage() {
     navigate('/', { replace: true })
     return null
   }
-  id = decodeURIComponent(id)
 
   const player = usePlayer()
   const [isMidiModalOpen, setMidiModal] = useState(false)

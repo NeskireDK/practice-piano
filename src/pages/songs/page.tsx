@@ -1,12 +1,10 @@
 import { AppBar, MarketingFooter, Modal, Sizer } from '@/components'
-import { useSongManifest } from '@/features/data/library'
-import { isInitializedAtom } from '@/features/persist/persistence'
+import { useIsSongListReady, useSongManifest } from '@/features/data/library'
 import { SongPreviewModal } from '@/features/SongPreview'
 import { useEventListener } from '@/hooks'
 import { ChevronDown, FolderOpen } from '@/icons'
 import { SongMetadata } from '@/types'
 import clsx from 'clsx'
-import { useAtomValue } from 'jotai'
 import * as React from 'react'
 import { useEffect, useState } from 'react'
 import { Table } from './components'
@@ -17,7 +15,7 @@ import { TableSkeleton } from './components/Table/Table'
 // TODO: after an upload, scroll to the newly uploaded song / make it focused.
 export default function SelectSongPage() {
   let songs: SongMetadata[] = useSongManifest()
-  const isInitialized = useAtomValue(isInitializedAtom)
+  const isSongListReady = useIsSongListReady()
   const [isUploadFormOpen, setUploadForm] = useState<boolean>(false)
   const [selectedSongId, setSelectedSongId] = useState<any>('')
   const selectedSongMeta = songs.find((s) => s.id === selectedSongId)
@@ -80,7 +78,7 @@ export default function SelectSongPage() {
             </button>
           </div>
           <Sizer height={20} />
-          {isInitialized ? (
+          {isSongListReady ? (
             <Table rows={songs} search={search} onSelectRow={setSelectedSongId} />
           ) : (
             <TableSkeleton />
