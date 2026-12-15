@@ -16,7 +16,10 @@
 	@soundfonts path /soundfonts/*
 	header @soundfonts Cache-Control "public, max-age=2592000"
 
-	@page not path /assets/* /soundfonts/* /music/* /images/* /effects/*
-	try_files @page {path} /index.html
+	@page {
+		not path /assets/* /soundfonts/* /music/* /images/* /effects/*
+		not file
+	}
+	rewrite @page /index.html
 	file_server
 }
