@@ -88,7 +88,7 @@ function SongNotFound({ songTitle, onGoBack }: { songTitle?: string; onGoBack: (
         )}
         <p className="mb-6 text-sm text-gray-500">
           Please check that the file still exists or try selecting a different song. It may also be
-          that Sightread lost access to your local files. If that's the case, please re-scan
+          that Practice Piano lost access to your local files. If that's the case, please re-scan
           directories in the "Manage Folders" menu.
         </p>
         <button

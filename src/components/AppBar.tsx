@@ -1,5 +1,6 @@
+import { APP_NAME, SOURCE_URL } from '@/brand'
 import { Sizer } from '@/components'
-import { LucideGithub as GitHub, Logo, Menu, Youtube } from '@/icons'
+import { LucideGithub as GitHub, Logo, Menu } from '@/icons'
 import clsx from 'clsx'
 import { PropsWithChildren } from 'react'
 import { Button, MenuItem, MenuTrigger, Menu as RacMenu, Separator } from 'react-aria-components'
@@ -33,7 +34,7 @@ export default function AppBar() {
         <Link to={'/'} className="hover:text-purple-hover flex items-baseline text-white">
           <Logo height={24} width={24} className="relative top-[3px]" />
           <Sizer width={8} />
-          <span className="text-2xl font-extralight"> SIGHTREAD</span>
+          <span className="text-2xl font-extralight">{APP_NAME}</span>
         </Link>
         <div className="hidden grow justify-evenly gap-6 pl-16 align-baseline whitespace-nowrap md:flex">
           {navItems.map((nav) => {
@@ -47,18 +48,7 @@ export default function AppBar() {
             )
           })}
           <div className="ml-auto flex items-center gap-3 pr-8 lg:pr-0">
-            <NavIconButton
-              to={'https://www.youtube.com/channel/UCGf2AlCRD3ZCc8ahkqBMtqA'}
-              label="YouTube"
-              title="YouTube"
-            >
-              <Youtube size={20} />
-            </NavIconButton>
-            <NavIconButton
-              to={'https://github.com/sightread/sightread'}
-              label="GitHub"
-              title="GitHub"
-            >
+            <NavIconButton to={SOURCE_URL} label="GitHub" title="GitHub">
               <GitHub size={20} />
             </NavIconButton>
           </div>
@@ -94,22 +84,13 @@ function SmallWindowNav() {
           })}
           <Separator className="mx-2 my-1 border-t border-white/10" />
           <MenuItem
-            href="https://github.com/sightread/sightread"
+            href={SOURCE_URL}
             target="_blank"
             className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-white/80 transition outline-none data-[focused]:bg-white/15 data-[pressed]:bg-white/10"
             aria-label="GitHub"
           >
             <GitHub size={18} className="t-[2px] relative" />
             <span className="sr-only">GitHub</span>
-          </MenuItem>
-          <MenuItem
-            href="https://www.youtube.com/channel/UCGf2AlCRD3ZCc8ahkqBMtqA"
-            target="_blank"
-            className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-white/80 transition outline-none data-[focused]:bg-white/15 data-[pressed]:bg-white/10"
-            aria-label="YouTube"
-          >
-            <Youtube size={18} />
-            <span className="sr-only">YouTube</span>
           </MenuItem>
         </RacMenu>
       </Popover>

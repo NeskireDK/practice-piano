@@ -1,0 +1,12 @@
+[
+  {
+    "name": "FluidR3_GM",
+    "url": "https://github.com/NeskireDK/practice-piano/releases/download/soundfonts-v1.2.0/FluidR3_GM-mp3-js-v1.2.0.tar.gz",
+    "sha256": "772cd0b9a216c6bebef2632c7188b54fbe0d00a0bc7b90d6191e0552bf9193b6"
+  },
+  {
+    "name": "SalC5Light2",
+    "url": "https://github.com/NeskireDK/practice-piano/releases/download/soundfonts-v1.2.0/SalC5Light2-mp3-js-v1.2.0.tar.gz",
+    "sha256": "e66444f44094fcaa364d22319840772d099d54a014d5a784c9df4e9f6d7dc175"
+  }
+]

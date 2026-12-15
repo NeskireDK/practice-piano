@@ -1,5 +1,5 @@
 {
-  "name": "@sightread/app",
+  "name": "practice-piano",
   "version": "0.8.1",
   "private": true,
   "type": "module",
@@ -57,6 +57,7 @@
   },
   "scripts": {
     "build": "react-router build",
+    "build:app": "react-router build",
     "dev": "react-router dev",
     "preview": "vite preview --port 8080",
     "check-types": "react-router typegen && tsc",

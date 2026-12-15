@@ -1,4 +1,4 @@
-import { GA_TRACKING_ID } from '@/features/analytics'
+import { APP_NAME } from '@/brand'
 import styles from '@/styles/global.css?inline'
 import { Outlet, Scripts, ScrollRestoration } from 'react-router'
 import { Providers } from './providers'
@@ -10,48 +10,24 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
 
-        <title>Sightread</title>
-        <meta name="author" content="Jake Fried" />
+        <title>{APP_NAME}</title>
         <meta name="description" content="app for learning piano" />
 
         {/* Open Graph */}
-        <meta property="og:title" content="Sightread" />
-        <meta property="og:site_name" content="Sightread" />
+        <meta property="og:title" content={APP_NAME} />
+        <meta property="og:site_name" content={APP_NAME} />
         <meta property="og:description" content="app for learning piano" />
         <meta property="og:image" content="/images/mode_falling_notes_screenshot.png" />
-        <meta
-          property="og:image:alt"
-          content="Sightread demo displaying falling notes visualization"
-        />
+        <meta property="og:image:alt" content="Falling notes visualization of a song" />
 
         {/* Twitter */}
         <meta name="twitter:card" content="summary_large_image" />
-        <meta
-          name="twitter:image"
-          content="https://sightread.dev/images/mode_falling_notes_screenshot.png"
-        />
-        <meta
-          name="twitter:image:alt"
-          content="Sightread demo displaying falling notes visualization"
-        />
+        <meta name="twitter:image" content="/images/mode_falling_notes_screenshot.png" />
+        <meta name="twitter:image:alt" content="Falling notes visualization of a song" />
 
         {/* Favicons */}
         <link rel="icon" href="/favicon.ico" />
         <link rel="apple-touch-icon" href="/favicon.ico" />
-
-        {/* Global Site Tag (gtag.js) - Google Analytics */}
-        <script defer src={`https://www.googletagmanager.com/gtag/js?id=${GA_TRACKING_ID}`} />
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-    gtag('config', '${GA_TRACKING_ID}', {
-      page_path: window.location.pathname,
-    });`,
-          }}
-        />
 
         {/* Manually inserted styles */}
         <style dangerouslySetInnerHTML={{ __html: styles }} />

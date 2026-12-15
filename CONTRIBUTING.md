@@ -1,13 +1,8 @@
 # Contribution Guide
 
-Thanks for your interest in contributing to **sightread**.
+Thanks for your interest in contributing to **Practice Piano**.
 
-## Policy Update: March 2026
-
-Sightread is in a private development phase.
-
-- GitHub Issues are open, actively reviewed, and feedback will be incorporated into ongoing development, so please keep the feature requests and bug reports coming!
-- Pull requests are disabled.
+Issues and pull requests are welcome. Contributions are licensed under GPL-3.0, like the rest of the project.
 
 ## Development Setup
 
