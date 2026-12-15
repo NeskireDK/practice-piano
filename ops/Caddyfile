@@ -4,16 +4,25 @@
 }
 
 :{$PORT} {
-	root * {$APP_ROOT}/current
+	@stranger not remote_ip 127.0.0.1 ::1 {$TRAEFIK_ADDR}
+	abort @stranger
+
+	root * "{$APP_ROOT}/current"
 	encode zstd gzip
 	header X-Content-Type-Options nosniff
 	header Referrer-Policy strict-origin-when-cross-origin
 	header ?Cache-Control no-cache
 
-	@hashed path /assets/*
+	@hashed {
+		path /assets/*
+		file
+	}
 	header @hashed Cache-Control "public, max-age=31536000, immutable"
 
-	@soundfonts path /soundfonts/*
+	@soundfonts {
+		path /soundfonts/*
+		file
+	}
 	header @soundfonts Cache-Control "public, max-age=2592000"
 
 	@page {
@@ -23,10 +32,12 @@
 	rewrite @page /index.html
 
 	handle_path /library/* {
-		root * {$MIDI_LIBRARY_DIR:/nonexistent}
+		root * "{$MIDI_LIBRARY_DIR:/nonexistent}"
+		header Cache-Control "private, no-cache"
 		@other not path */ *.mid *.midi
 		respond @other 404
 		file_server browse {
+			index .no-index-page
 			hide _* .*
 		}
 	}

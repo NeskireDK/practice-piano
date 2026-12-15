@@ -18,7 +18,7 @@ export function FeaturedSongsPreview({
   const playerState = usePlayerState()
   const featuredSongs = useFeaturedSongs()
   const [selectedId, setSelectedId] = useState<string>()
-  const currentSong = featuredSongs.find((song) => song.id === selectedId) ?? featuredSongs[0]
+  const currentSong = featuredSongs?.find((song) => song.id === selectedId) ?? featuredSongs?.[0]
   const showPlaceholder = !playerState.canPlay
   const showSpinner = useDelayedFlag(showPlaceholder, 300)
   const player = usePlayer()
@@ -33,6 +33,10 @@ export function FeaturedSongsPreview({
   })
 
   useOnUnmount(() => player.pause())
+
+  if (featuredSongs?.length === 0) {
+    return null
+  }
 
   return (
     <div
@@ -71,7 +75,7 @@ export function FeaturedSongsPreview({
               setSelectedId(e.target.value)
             }}
           >
-            {featuredSongs.map((song) => (
+            {featuredSongs?.map((song) => (
               <option key={song.id} value={song.id}>
                 {song.title}
               </option>

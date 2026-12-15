@@ -62,6 +62,31 @@ describe('MIDI library', () => {
     expect(songs?.map((song) => song.id)).toEqual(['good.mid'])
   })
 
+  test('downloads only songs that changed since last time', async () => {
+    const server = serverWith({
+      '/library/': [file('same.mid'), file('changed.mid')],
+      '/library/changed.mid': new Response('midi'),
+    })
+    const known = (id: string, lastModified: number) => ({
+      id,
+      file: id,
+      title: id,
+      source: 'library' as const,
+      difficulty: 0,
+      duration: 5,
+      lastModified,
+    })
+    const songs = await fetchMidiLibrary(server, oneMinute, [
+      known('same.mid', Date.parse(MODIFIED)),
+      known('changed.mid', 0),
+      known('deleted.mid', 0),
+    ])
+    expect(songs?.map((song) => [song.id, song.duration])).toEqual([
+      ['same.mid', 5],
+      ['changed.mid', 60],
+    ])
+  })
+
   test('stops at a folder that contains itself', async () => {
     const endless = async () => Response.json([folder('loop')])
     expect(await fetchMidiLibrary(endless, oneMinute)).toEqual([])

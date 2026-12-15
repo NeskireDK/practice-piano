@@ -22,17 +22,29 @@ export function librarySongTitle(id: string): string {
   return [songName, ...folders.reverse()].join(' - ')
 }
 
-/** Lists the songs the server shares from MIDI_LIBRARY_DIR, or undefined when it shares none. */
+/**
+ * Lists the songs the server shares from MIDI_LIBRARY_DIR, or undefined when it shares none.
+ * Songs in knownSongs whose file has not changed are reused without downloading them.
+ */
 export async function fetchMidiLibrary(
   fetchUrl: Fetch,
   songDuration: SongDuration,
+  knownSongs: SongMetadata[] = [],
 ): Promise<SongMetadata[] | undefined> {
   const rootListing = await fetchListing(fetchUrl, '')
   if (!rootListing) {
     return undefined
   }
   const files = await collectFiles(fetchUrl, '', rootListing, MAX_FOLDER_DEPTH)
-  const songs = await Promise.all(files.map((file) => readSong(fetchUrl, songDuration, file)))
+  const knownById = new Map(knownSongs.map((song) => [song.id, song]))
+  const songs = await Promise.all(
+    files.map((file) => {
+      const known = knownById.get(file.id)
+      return known?.lastModified === file.lastModified
+        ? known
+        : readSong(fetchUrl, songDuration, file)
+    }),
+  )
   return songs.filter((song) => song !== undefined)
 }
 

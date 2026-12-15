@@ -5,6 +5,7 @@ import { atom, getDefaultStore, useAtomValue } from 'jotai'
 import { parseMidi } from '../parsers'
 import { localSongsAtom } from '../persist'
 import { isInitializedAtom } from '../persist/persistence'
+import Storage from '../persist/storage'
 import { fetchMidiLibrary } from './midi-library'
 
 const builtinMetadata: Array<[string, SongMetadata]> = Object.values(builtinSongManifest).map(
@@ -15,6 +16,7 @@ const builtinMetadata: Array<[string, SongMetadata]> = Object.values(builtinSong
 )
 
 const FEATURED_COUNT = 3
+const KNOWN_LIBRARY_SONGS_KEY = 'midi-library-songs'
 const FEATURED_BUILTIN_IDS = ['ode-to-joy.mid', 'canon-in-d.mid', 'gymnopedie-no1.mid']
 
 type ServerSongs = { loaded: false } | { loaded: true; library?: SongMetadata[] }
@@ -23,7 +25,12 @@ const serverSongsAtom = atom<ServerSongs>({ loaded: false })
 async function loadServerSongs() {
   const store = getDefaultStore()
   try {
-    const library = await fetchMidiLibrary(fetch, (midi) => parseMidi(midi).duration)
+    const library = await fetchMidiLibrary(
+      fetch,
+      (midi) => parseMidi(midi).duration,
+      Storage.get<SongMetadata[]>(KNOWN_LIBRARY_SONGS_KEY) ?? [],
+    )
+    Storage.set(KNOWN_LIBRARY_SONGS_KEY, library ?? [])
     store.set(serverSongsAtom, { loaded: true, library })
   } catch (error) {
     console.error('Could not load the MIDI library, showing the built-in songs:', error)
@@ -42,10 +49,10 @@ const serverMetadataAtom = atom((get): Array<[string, SongMetadata]> => {
   return serverSongs.library?.map((song) => [getKey(song.id, song.source), song]) ?? builtinMetadata
 })
 
-const featuredSongsAtom = atom((get): SongMetadata[] => {
+const featuredSongsAtom = atom((get): SongMetadata[] | undefined => {
   const serverSongs = get(serverSongsAtom)
   if (!serverSongs.loaded) {
-    return []
+    return undefined
   }
   if (serverSongs.library) {
     return serverSongs.library
@@ -78,7 +85,8 @@ export function useSongManifest(): SongMetadata[] {
   return songManifestAsList
 }
 
-export function useFeaturedSongs(): SongMetadata[] {
+/** Songs for the home page preview, or undefined while they load. */
+export function useFeaturedSongs(): SongMetadata[] | undefined {
   return useAtomValue(featuredSongsAtom)
 }
 
