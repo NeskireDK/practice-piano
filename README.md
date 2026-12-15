@@ -1,18 +1,53 @@
-# [sightread](http://sightread.dev)
+# Practice Piano
 
-A free and open-source webapp for learning to play Piano. Play music without needing to learn sheet music. Plug in your MIDI keyboard for the optimal experience. See full details on the [website](https://sightread.dev/about).
+A free web app for practising piano with a MIDI keyboard. Load any MIDI file, watch it as falling notes or on a staff, slow it down, loop it, and let it wait for you to hit the right key.
 
-<img alt="app screenshot" src="./public/images/mode_sheet_hero_readme.png" style="max-width: 100%"/>
+<img alt="Sheet Hero view" src="./public/images/mode_sheet_hero_readme.png" style="max-width: 100%"/>
 
-## Project Status Update (March 2026)
+## Relationship to Sightread
 
-Effective March 4, 2026, Sightread is transitioning to a **private development phase** while we iterate faster on product and sustainability. We are actively thinking about which parts of the project can stay open long-term, and will open source as much as possible in 2027.
+This is a **modified version** of [Sightread](https://github.com/sightread/sightread), forked on 2026-12-15 from commit `3836a79`, the last public release before its development moved to a private repository. It is an independent project, not affiliated with or endorsed by Sightread Studio, LLC.
 
-Thank you for supporting the project and helping shape what comes next.
+Changes so far: new name and icon, Google Analytics and affiliate links removed, soundfonts served from this repository's releases, third-party license notices added, and build and hosting scripts. The git history has the details.
 
-### What this means
+The aim is full engraved sheet music that follows the player, staying on the passage being repeated.
 
-- The code in this repository remains available under its current open-source license.
-- The code and feature set in this snapshot will remain **free forever**.
-- Pull requests are disabled. New development is happening in a private repository.
-- We intend to open-source the core again in the future, and ideally as much of the full app as possible.
+## Run it locally
+
+Needs [Bun](https://bun.sh), version in `.bun-version`.
+
+```
+bun install
+bun run dev
+```
+
+The first run downloads about 275 MB of instrument sounds into `public/soundfonts`.
+
+## Host it
+
+Every change to `main` is built by GitHub Actions into a signed [release](https://github.com/NeskireDK/practice-piano/releases) of plain static files. The server pulls it; GitHub needs no access to your network.
+
+Needs Linux with systemd, `caddy`, `jq`, `curl`, and `gh` (logged in, used to verify the build's signature).
+
+```
+cp ops/.env.example ops/.env    # then edit it
+ops/deploy.sh                   # fetch the newest build and the instrument sounds
+ops/install.sh                  # web server and port firewall
+```
+
+| Setting | Meaning |
+|---|---|
+| `PORT` | Port the web server listens on (plain HTTP) |
+| `APP_ROOT` | Folder for builds and instrument sounds, writable by your user |
+| `TRAEFIK_ADDR` | IP of your reverse proxy, the only other machine allowed to connect |
+
+Update with `ops/deploy.sh`, go back with `ops/deploy.sh --rollback`. `/version.txt` shows the commit being served.
+
+Browsers only allow MIDI keyboards on HTTPS pages (or `localhost`), so put it behind a reverse proxy with a certificate. The app has no login of its own, and songs you import stay in your browser.
+
+## Licenses
+
+- The app: [GPL-3.0](LICENSE), © 2025 Sightread Studio, LLC and contributors, with changes © 2026 André Eriksen and contributors.
+- Instrument sounds: FluidR3_GM by Frank Wen (CC BY 3.0 US) and SalC5Light2 by 陈俊豪, based on Salamander Grand Piano by Alexander Holm (CC BY 3.0).
+- Built-in songs: source and license for each in [`src/manifest.json`](src/manifest.json), also shown on the About page.
+- Music fonts: SIL Open Font License, see `src/styles/fonts`.

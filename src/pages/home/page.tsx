@@ -39,7 +39,7 @@ export default function Home() {
         </div>
         <div className="bg-background">
           <div className="mx-auto w-full max-w-(--breakpoint-lg) px-6 py-16">
-            <h3 className="text-lg font-semibold text-gray-900">Why Sightread</h3>
+            <h3 className="text-lg font-semibold text-gray-900">Why Practice Piano</h3>
             <p className="mt-2 text-sm text-gray-600">A few reasons to give it a try.</p>
             <div className="mt-6 grid gap-4 md:grid-cols-3">
               <div
