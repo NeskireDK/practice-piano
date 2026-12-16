@@ -5,7 +5,7 @@ export type SpelledPitch = { step: string; alter: number; octave: number }
 const STEPS_BY_FIFTHS = ['F', 'C', 'G', 'D', 'A', 'E', 'B']
 const STEP_SEMITONES: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }
 const FLATTEST_CHROMATIC_FIFTH = -3
-const MAJOR_SCALE = [0, 2, 4, 5, 7, 9, 11]
+export const MAJOR_SCALE = [0, 2, 4, 5, 7, 9, 11]
 
 function modulo(value: number, divisor: number) {
   return ((value % divisor) + divisor) % divisor

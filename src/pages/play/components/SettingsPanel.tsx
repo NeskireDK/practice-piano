@@ -2,6 +2,7 @@ import { Select, Tooltip } from '@/components'
 import { SelectItem } from '@/components/Select'
 import { PickInstrument } from '@/features/controls'
 import { allowedWrongKeysAtom } from '@/features/follow-playing'
+import { showBassChordsAtom } from '@/features/music-sheet/settings'
 import { Player, usePlayer } from '@/features/player'
 import { HAND_COLORS } from '@/features/SongVisualization/handColors'
 import { getDefaultSongSettings } from '@/features/SongVisualization/utils'
@@ -32,8 +33,9 @@ import {
   X,
 } from 'lucide-react'
 import { PropsWithChildren, useMemo, useState } from 'react'
-import { Switch as AriaSwitch, TooltipTrigger } from 'react-aria-components'
+import { TooltipTrigger } from 'react-aria-components'
 import KeySelect from './KeySelect'
+import SidebarSwitch from './SidebarSwitch'
 import { getSpeedPresetOptions, SPEED_PRESETS } from './speedPresets'
 
 type SidebarProps = {
@@ -51,7 +53,7 @@ const TRANSPOSE_OPTIONS = Array.from({ length: 25 }, (_, index) => index - 12).m
   name: value === 0 ? '0' : value > 0 ? `+${value}` : value.toString(),
 }))
 
-const ALLOWED_WRONG_KEYS = [0, 0.04, 0.08, 0.15, 0.2, 0.3].map((share) => ({
+const ALLOWED_WRONG_KEYS = [0, 0.01, 0.02, 0.04, 0.08, 0.15, 0.2, 0.3].map((share) => ({
   id: share.toString(),
   name: `${Math.round(share * 100)}%`,
 }))
@@ -69,6 +71,7 @@ export default function SettingsPanel(props: SidebarProps) {
   const { followPlaying = true, musicSheetZoom = 1 } = props.config
   const { onClose, onLoopToggled, isLooping } = props
   const [allowedWrongKeys, setAllowedWrongKeys] = useAtom(allowedWrongKeysAtom)
+  const [showBassChords, setShowBassChords] = useAtom(showBassChordsAtom)
   const player = usePlayer()
   const bpmModifier = useAtomValue(player.getBpmModifier())
   const bpm = useAtomValue(player.getBpm())
@@ -449,11 +452,11 @@ export default function SettingsPanel(props: SidebarProps) {
                   </SettingRow>
                   {followPlaying && (
                     <SettingRow
-                      title="Wrong keys allowed"
-                      subtitle="While following, for all songs"
+                      title="Precision"
+                      subtitle="Wrong keys allowed before the page stops following you"
                     >
                       <Select
-                        aria-label="Wrong keys allowed"
+                        aria-label="Precision: wrong keys allowed"
                         className="w-20"
                         size="sm"
                         selectedKey={allowedWrongKeys.toString()}
@@ -464,6 +467,13 @@ export default function SettingsPanel(props: SidebarProps) {
                       </Select>
                     </SettingRow>
                   )}
+                  <SettingRow title="Bass chords (beta)" subtitle="Names what the left hand plays">
+                    <SidebarSwitch
+                      label="Bass chords (beta)"
+                      isSelected={showBassChords}
+                      onChange={setShowBassChords}
+                    />
+                  </SettingRow>
                   <SettingRow title="Music sheet size">
                     <Select
                       aria-label="Music sheet size"
@@ -679,40 +689,6 @@ function SettingRow({ icon, title, subtitle, titleClassName, children }: Setting
       </div>
       <div className="shrink-0">{children}</div>
     </div>
-  )
-}
-
-type SidebarSwitchProps = {
-  isSelected: boolean
-  onChange: (value: boolean) => void
-  size?: 'sm' | 'md'
-}
-
-function SidebarSwitch({ isSelected, onChange, size = 'md' }: SidebarSwitchProps) {
-  const trackClass = size === 'sm' ? 'h-5 w-9' : 'h-6 w-11'
-  const thumbClass = size === 'sm' ? 'h-4 w-4' : 'h-5 w-5'
-  const translateClass = size === 'sm' ? 'translate-x-4' : 'translate-x-5'
-
-  return (
-    <AriaSwitch isSelected={isSelected} onChange={onChange} className="group inline-flex">
-      {({ isSelected }) => (
-        <div
-          className={clsx(
-            'relative inline-flex items-center rounded-full border border-transparent transition',
-            trackClass,
-            isSelected ? 'bg-violet-500' : 'bg-[#322e3b]',
-          )}
-        >
-          <span
-            className={clsx(
-              'absolute left-1 rounded-full bg-white transition-transform',
-              thumbClass,
-              isSelected && translateClass,
-            )}
-          />
-        </div>
-      )}
-    </AriaSwitch>
   )
 }
 

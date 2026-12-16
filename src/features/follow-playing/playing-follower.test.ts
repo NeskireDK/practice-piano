@@ -126,6 +126,25 @@ describe('PlayingFollower', () => {
     expect(getShare(0.04)).toBeLessThan(getShare(0.3))
   })
 
+  it('is stricter at every step down in allowed wrong keys', () => {
+    const hands = loadNotes('fur-elise.mid')
+    const notes = inOrder([...hands.left, ...hands.right]).slice(0, 500)
+    const countPauses = (allowedWrongKeys: number) => {
+      const random = createRandom(5)
+      const follower = new PlayingFollower(hands, allowedWrongKeys)
+      let previous = -1
+      return notes.filter((note) => {
+        const position = follower.press(note.midiNote + (random() < 0.03 ? 1 : 0))
+        const isPaused = position === previous
+        previous = position
+        return isPaused
+      }).length
+    }
+    const pauses = [0, 0.01, 0.02, 0.04, 0.08].map(countPauses)
+    expect(pauses).toEqual(pauses.toSorted((a, b) => b - a))
+    expect(new Set(pauses).size).toBe(pauses.length)
+  }, 30_000)
+
   it('finds a far passage after a handful of keys', () => {
     const hands = loadNotes('fur-elise.mid')
     const follower = new PlayingFollower(hands)

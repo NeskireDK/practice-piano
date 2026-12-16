@@ -7,12 +7,14 @@ type Alignment = {
   fit: number
   wrongKeys: number
   judgedPresses: number
+  lastWrongPress: number
   hasJumped: boolean
 }
 
 const WINDOWS = [20, 10]
 export const DEFAULT_ALLOWED_WRONG_KEYS = 0.08
 const MIN_PRESSES_AFTER_JUMP = 6
+const SAME_SLIP_TOLERANCE = 2
 const JUMP_COST = 3
 const FAR_JUMP_COST = 1
 const FAR_DISTANCE = 96 * 8
@@ -65,6 +67,7 @@ function align(presses: KeyPress[], chords: Chord[]): Alignment | undefined {
   let hits = new Uint8Array(chords.length)
   let jumpedAt = Int8Array.from(chords, (_, i) => (i === originIndex ? -1 : 0))
   let arrivedAt = new Int8Array(chords.length).fill(-1)
+  let lastWrongPress = new Int8Array(chords.length).fill(-1)
 
   const isPressedSince = (midiNote: number, since: number, until: number) => {
     for (let i = Math.max(0, since); i < until; i++) {
@@ -88,6 +91,7 @@ function align(presses: KeyPress[], chords: Chord[]): Alignment | undefined {
     const nextHits = new Uint8Array(chords.length)
     const nextJumpedAt = new Int8Array(chords.length)
     const nextArrivedAt = new Int8Array(chords.length)
+    const nextLastWrongPress = new Int8Array(chords.length)
 
     for (let i = 0; i < chords.length; i++) {
       let from = i
@@ -125,12 +129,14 @@ function align(presses: KeyPress[], chords: Chord[]): Alignment | undefined {
       nextFits[i] = fit
       nextHits[i] = (isJump ? 0 : hits[from]) + (isHit ? 1 : 0)
       nextJumpedAt[i] = isJump ? pressIndex : jumpedAt[from]
+      nextLastWrongPress[i] = isHit ? (isJump ? -1 : lastWrongPress[from]) : pressIndex
       nextArrivedAt[i] = from === i && !isJump ? arrivedAt[i] : pressIndex
     }
     fits = nextFits
     hits = nextHits
     jumpedAt = nextJumpedAt
     arrivedAt = nextArrivedAt
+    lastWrongPress = nextLastWrongPress
   })
 
   const best = indexOfMax(fits)
@@ -141,6 +147,7 @@ function align(presses: KeyPress[], chords: Chord[]): Alignment | undefined {
     fit: fits[best],
     wrongKeys: judgedPresses - hits[best],
     judgedPresses,
+    lastWrongPress: lastWrongPress[best],
     hasJumped,
   }
 }
@@ -150,6 +157,8 @@ export class PlayingFollower {
   private readonly parts: Chord[][]
   private presses: KeyPress[] = []
   private position = 0
+  private pressCount = 0
+  private forgivenSlip = -Infinity
 
   constructor(
     { left, right }: { left: TimedNote[]; right: TimedNote[] },
@@ -162,10 +171,12 @@ export class PlayingFollower {
   moveTo(position: number) {
     this.position = position
     this.presses = []
+    this.forgivenSlip = -Infinity
   }
 
   /** Take in one key press and return the position in the song, unchanged when unsure. */
   press(midiNote: number): number {
+    this.pressCount++
     this.presses.push({ midiNote, positionBefore: this.position })
     this.presses = this.presses.slice(-WINDOWS[0])
     for (const window of WINDOWS) {
@@ -192,6 +203,25 @@ export class PlayingFollower {
     const allowedBySetting = Math.ceil(this.allowedWrongKeys * best.judgedPresses)
     const isAccurate = best.wrongKeys <= Math.min(allowedBySetting, allowedByJump)
     const isSettled = !best.hasJumped || best.judgedPresses >= MIN_PRESSES_AFTER_JUMP
-    return isAccurate && isSettled ? best.position : undefined
+    if (!isAccurate || !isSettled || !this.isWithinLongRunShare(best, presses.length)) {
+      return undefined
+    }
+    return best.position
+  }
+
+  /** A share too small to show within one window, such as 1%, means one slip per 100 keys. */
+  private isWithinLongRunShare({ wrongKeys, lastWrongPress }: Alignment, windowLength: number) {
+    const isJudgedByWindow = this.allowedWrongKeys * WINDOWS[0] >= 1
+    if (isJudgedByWindow || wrongKeys === 0) {
+      return true
+    }
+    const slip = this.pressCount - windowLength + lastWrongPress
+    const distance = slip - this.forgivenSlip
+    const isSameSlip = Math.abs(distance) <= SAME_SLIP_TOLERANCE
+    if (!isSameSlip && distance < 1 / this.allowedWrongKeys) {
+      return false
+    }
+    this.forgivenSlip = slip
+    return true
   }
 }
