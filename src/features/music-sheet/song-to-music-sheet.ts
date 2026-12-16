@@ -1,6 +1,6 @@
 import { KEY_SIGNATURE, transposeKeySignature, transposeMidi } from '@/features/theory'
 import type { Hand, HandSettings, Song } from '@/types'
-import { inferKeySignature } from './pitch-spelling'
+import { getOpeningKey } from './opening-key'
 import { buildStaffRhythm, SheetMeasure, StaffRhythm, TimedNote, UNITS_PER_QUARTER } from './rhythm'
 
 export type Clef = 'treble' | 'bass'
@@ -20,7 +20,6 @@ export type MusicSheetOptions = {
 }
 
 const MIDDLE_C = 60
-const MIN_NOTES_TO_INFER_KEY = 8
 const COMFORTABLE_PITCHES: Record<Clef, { own: number; other: number }> = {
   bass: { own: 64, other: 59 },
   treble: { own: 55, other: 60 },
@@ -39,24 +38,15 @@ function findLatest<T extends { time: number }>(events: T[], time: number): T | 
   return events.findLast((event) => event.time <= time + toleranceSeconds)
 }
 
-function getNotesBeforeKnownKey({ notes, keySignatures = [] }: Song) {
-  const firstKnownKey = keySignatures[0]
-  const before = firstKnownKey ? notes.filter((note) => note.time < firstKnownKey.time) : []
-  return before.length >= MIN_NOTES_TO_INFER_KEY ? before : notes
-}
-
 function buildMeasures(song: Song, { keySignature, transpose }: MusicSheetOptions): KeyedMeasure[] {
-  const inferredKey = inferKeySignature(getNotesBeforeKnownKey(song).map((note) => note.midiNote))
+  const openingKey = getOpeningKey(song)
   const starts = song.measures.map((measure) => Math.round(secondsToUnits(song, measure.time)))
   const measures = song.measures.map((measure, i) => {
     const { numerator, denominator } = findLatest(song.timeSignatures ?? [], measure.time) ??
       song.timeSignature ?? { numerator: 4, denominator: 4 }
     const fullLength = Math.round((numerator * 4 * UNITS_PER_QUARTER) / denominator)
     const key =
-      keySignature ??
-      findLatest(song.keySignatures ?? [], measure.time)?.key ??
-      song.keySignature ??
-      inferredKey
+      keySignature ?? findLatest(song.keySignatures ?? [], measure.time)?.key ?? openingKey
     return {
       start: starts[i],
       length: i + 1 < starts.length ? starts[i + 1] - starts[i] : fullLength,

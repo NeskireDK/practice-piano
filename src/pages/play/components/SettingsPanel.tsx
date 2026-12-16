@@ -6,7 +6,7 @@ import { Player, usePlayer } from '@/features/player'
 import { HAND_COLORS } from '@/features/SongVisualization/handColors'
 import { getDefaultSongSettings } from '@/features/SongVisualization/utils'
 import { InstrumentName } from '@/features/synth'
-import { getKeySignatures, KEY_SIGNATURE, NOTE_LABELS } from '@/features/theory'
+import { NOTE_LABELS } from '@/features/theory'
 import { useOnUnmount } from '@/hooks'
 import { Metronome as MetronomeIcon } from '@/icons'
 import { Song, SongConfig, VisualizationMode } from '@/types'
@@ -33,6 +33,7 @@ import {
 } from 'lucide-react'
 import { PropsWithChildren, useMemo, useState } from 'react'
 import { Switch as AriaSwitch, TooltipTrigger } from 'react-aria-components'
+import KeySelect from './KeySelect'
 import { getSpeedPresetOptions, SPEED_PRESETS } from './speedPresets'
 
 type SidebarProps = {
@@ -148,18 +149,6 @@ export default function SettingsPanel(props: SidebarProps) {
 
   const handleColoredNotes = () => {
     props.onChange({ ...props.config, coloredNotes: !coloredNotes })
-  }
-
-  const handleKeySignature = (keySignature: KEY_SIGNATURE) => {
-    props.onChange({ ...props.config, keySignature })
-  }
-
-  const handleKeySignatureSelection = (key: string) => {
-    if (key === 'unknown') {
-      props.onChange({ ...props.config, keySignature: undefined })
-      return
-    }
-    handleKeySignature(key as KEY_SIGNATURE)
   }
 
   const toggleMetronome = (next: boolean) => {
@@ -497,19 +486,11 @@ export default function SettingsPanel(props: SidebarProps) {
                 </SettingRow>
               )}
               <SettingRow title="Key signature" subtitle="Affects sharps/flats display">
-                <Select
-                  aria-label="Key signature"
-                  className="w-16"
-                  size="sm"
-                  selectedKey={keySignature ?? props.song?.keySignature ?? 'unknown'}
-                  onSelectionChange={(key) => handleKeySignatureSelection(key as string)}
-                  items={[
-                    { id: 'unknown', name: 'Unknown' },
-                    ...getKeySignatures().map((keySig) => ({ id: keySig, name: keySig })),
-                  ]}
-                >
-                  {(item) => <SelectItem>{item.name}</SelectItem>}
-                </Select>
+                <KeySelect
+                  song={props.song}
+                  selected={keySignature}
+                  onSelect={(keySignature) => props.onChange({ ...props.config, keySignature })}
+                />
               </SettingRow>
             </div>
           )}

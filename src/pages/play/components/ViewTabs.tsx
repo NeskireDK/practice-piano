@@ -1,6 +1,7 @@
 import type { VisualizationMode } from '@/types'
 import clsx from 'clsx'
-import { PressEvent, ToggleButton, ToggleButtonGroup } from 'react-aria-components'
+import { ToggleButton, ToggleButtonGroup } from 'react-aria-components'
+import { returnShortcutsToPage } from './return-shortcuts-to-page'
 
 const VIEWS: { id: VisualizationMode; name: string }[] = [
   { id: 'music-sheet', name: 'Music sheet' },
@@ -11,14 +12,6 @@ const VIEWS: { id: VisualizationMode; name: string }[] = [
 type ViewTabsProps = {
   selected: VisualizationMode
   onSelect: (view: VisualizationMode) => void
-}
-
-const DIRECT_POINTERS = ['mouse', 'touch', 'pen']
-
-function returnShortcutsToPage({ pointerType, target }: PressEvent) {
-  if (DIRECT_POINTERS.includes(pointerType) && target instanceof HTMLElement) {
-    target.blur()
-  }
 }
 
 export default function ViewTabs({ selected, onSelect }: ViewTabsProps) {

@@ -30,6 +30,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { SettingsPanel, TopBar } from './components'
 import CountdownOverlay from './components/CountdownOverlay'
+import KeyBar from './components/KeyBar'
 import { MidiModal } from './components/MidiModal'
 import { StatsPopup } from './components/StatsPopup'
 import TimelineStrip from './components/TimelineStrip'
@@ -431,7 +432,18 @@ export default function PlaySongPage() {
         >
           {songConfig.visualization === 'music-sheet' ? (
             song && (
-              <MusicSheetView song={song} config={songConfig} hands={getHandSettings(songConfig)} />
+              <div className="flex h-full flex-col">
+                {!isRecording && (
+                  <KeyBar song={song} config={songConfig} onChange={setSongConfig} />
+                )}
+                <div className="relative min-h-0 flex-1">
+                  <MusicSheetView
+                    song={song}
+                    config={songConfig}
+                    hands={getHandSettings(songConfig)}
+                  />
+                </div>
+              </div>
             )
           ) : (
             <SongVisualizer
