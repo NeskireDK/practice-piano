@@ -1,11 +1,13 @@
 import midiState from '@/features/midi'
 import { Player } from '@/features/player'
 import type { HandSettings, MidiStateEvent, Song } from '@/types'
+import { useAtomValue } from 'jotai'
 import { useEffect } from 'react'
-import { ScoreFollower } from './score-follower'
-import { getNotesByHand, secondsToUnits, unitsToSeconds } from './song-to-score'
+import { getNotesByHand, secondsToUnits, unitsToSeconds } from '../music-sheet/song-to-music-sheet'
+import { allowedWrongKeysAtom } from './settings'
+import { SmartSheet } from './smart-sheet'
 
-type FollowOptions = {
+type SmartSheetOptions = {
   player: Player
   song: Song
   hands: HandSettings
@@ -16,12 +18,13 @@ type FollowOptions = {
 const SAME_TIME_TOLERANCE = 0.001
 
 /** While playback is paused, move the song position along with what is played on the keyboard. */
-export function useScoreFollower({ player, song, hands, transpose, isEnabled }: FollowOptions) {
+export function useSmartSheet({ player, song, hands, transpose, isEnabled }: SmartSheetOptions) {
+  const allowedWrongKeys = useAtomValue(allowedWrongKeysAtom)
   useEffect(() => {
     if (!isEnabled) {
       return
     }
-    const follower = new ScoreFollower(getNotesByHand(song, hands, transpose))
+    const smartSheet = new SmartSheet(getNotesByHand(song, hands, transpose), allowedWrongKeys)
     let followedTime: number | undefined
 
     const isInsideLoop = (time: number) => {
@@ -37,10 +40,10 @@ export function useScoreFollower({ player, song, hands, transpose, isEnabled }: 
       const wasMovedElsewhere =
         followedTime === undefined || Math.abs(time - followedTime) > SAME_TIME_TOLERANCE
       if (wasMovedElsewhere) {
-        follower.moveTo(secondsToUnits(song, time))
+        smartSheet.moveTo(secondsToUnits(song, time))
         followedTime = time
       }
-      const nextTime = unitsToSeconds(song, follower.press(note))
+      const nextTime = unitsToSeconds(song, smartSheet.press(note))
       if (nextTime !== time && isInsideLoop(nextTime)) {
         player.seek(nextTime)
         followedTime = nextTime
@@ -49,5 +52,5 @@ export function useScoreFollower({ player, song, hands, transpose, isEnabled }: 
 
     midiState.subscribe(handleKey)
     return () => midiState.unsubscribe(handleKey)
-  }, [player, song, hands, transpose, isEnabled])
+  }, [player, song, hands, transpose, isEnabled, allowedWrongKeys])
 }

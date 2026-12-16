@@ -2,7 +2,7 @@ import Toast from '@/components/Toast'
 import { useSong } from '@/features/data'
 import { useSongMetadata } from '@/features/data/library'
 import midiState from '@/features/midi'
-import { ScoreView } from '@/features/notation'
+import { MusicSheetView } from '@/features/music-sheet'
 import { requiresPermissionAtom, scanFolders } from '@/features/persist/persistence'
 import { usePlayer } from '@/features/player'
 import {
@@ -104,7 +104,7 @@ function SongNotFound({ songTitle, onGoBack }: { songTitle?: string; onGoBack: (
   )
 }
 
-const VIEW_ORDER: VisualizationMode[] = ['score', 'sheet', 'falling-notes']
+const VIEW_ORDER: VisualizationMode[] = ['music-sheet', 'sheet', 'falling-notes']
 
 export default function PlaySongPage() {
   const [searchParams, _setSearchParams] = useSearchParams()
@@ -427,9 +427,9 @@ export default function PlaySongPage() {
             songConfig.visualization === 'falling-notes' ? 'bg-[#0f1014]' : 'bg-white',
           )}
         >
-          {songConfig.visualization === 'score' ? (
+          {songConfig.visualization === 'music-sheet' ? (
             song && (
-              <ScoreView song={song} config={songConfig} hands={getHandSettings(songConfig)} />
+              <MusicSheetView song={song} config={songConfig} hands={getHandSettings(songConfig)} />
             )
           ) : (
             <SongVisualizer

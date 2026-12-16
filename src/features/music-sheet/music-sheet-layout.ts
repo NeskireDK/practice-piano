@@ -1,6 +1,6 @@
 import type { GraphicalMeasure, GraphicalNote, OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
 import { UNITS_PER_QUARTER } from './rhythm'
-import type { Score } from './song-to-score'
+import type { MusicSheet } from './song-to-music-sheet'
 
 export type DrawnNote = {
   start: number
@@ -19,7 +19,7 @@ export type DrawnMeasure = {
   notes: DrawnNote[]
 }
 export type DrawnSystem = { top: number; bottom: number }
-export type ScoreLayout = { measures: DrawnMeasure[]; systems: DrawnSystem[] }
+export type MusicSheetLayout = { measures: DrawnMeasure[]; systems: DrawnSystem[] }
 
 const PIXELS_PER_STAFF_SPACE = 10
 const STAFF_HEIGHT = 4
@@ -61,13 +61,16 @@ function getAnchors(staves: GraphicalMeasure[], measureStart: number, scale: num
 }
 
 /** Record where everything was drawn, so a moment in the song can be found on the page. */
-export function readScoreLayout(osmd: OpenSheetMusicDisplay, score: Score): ScoreLayout {
+export function readMusicSheetLayout(
+  osmd: OpenSheetMusicDisplay,
+  musicSheet: MusicSheet,
+): MusicSheetLayout {
   const scale = PIXELS_PER_STAFF_SPACE * osmd.Zoom
   const systems: DrawnSystem[] = []
   const systemIndexById = new Map<number, number>()
 
   const measures = osmd.GraphicSheet.MeasureList.map((staves, i): DrawnMeasure => {
-    const { start, length } = score.measures[i]
+    const { start, length } = musicSheet.measures[i]
     const system = staves[0].ParentMusicSystem
     if (!systemIndexById.has(system.Id)) {
       const staffTops = system.StaffLines.map((line) => line.PositionAndShape.AbsolutePosition.y)
@@ -91,7 +94,7 @@ export function readScoreLayout(osmd: OpenSheetMusicDisplay, score: Score): Scor
   return { measures, systems }
 }
 
-export function findMeasure(layout: ScoreLayout, position: number): DrawnMeasure | undefined {
+export function findMeasure(layout: MusicSheetLayout, position: number): DrawnMeasure | undefined {
   return layout.measures.findLast((measure) => measure.start <= position) ?? layout.measures[0]
 }
 
@@ -113,7 +116,7 @@ export function getPlayheadX(measure: DrawnMeasure, position: number): number {
 }
 
 /** The moment in the song drawn closest to a point on the page. */
-export function getPositionAt(layout: ScoreLayout, x: number, y: number): number | undefined {
+export function getPositionAt(layout: MusicSheetLayout, x: number, y: number): number | undefined {
   const getDistance = ({ top, bottom }: DrawnSystem) => Math.max(top - y, y - bottom, 0)
   const distances = layout.systems.map(getDistance)
   const systemIndex = distances.indexOf(Math.min(...distances))

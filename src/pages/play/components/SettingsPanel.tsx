@@ -2,6 +2,7 @@ import { Select, Tooltip } from '@/components'
 import { SelectItem } from '@/components/Select'
 import { PickInstrument } from '@/features/controls'
 import { Player, usePlayer } from '@/features/player'
+import { allowedWrongKeysAtom } from '@/features/smart-sheet'
 import { HAND_COLORS } from '@/features/SongVisualization/handColors'
 import { getDefaultSongSettings } from '@/features/SongVisualization/utils'
 import { InstrumentName } from '@/features/synth'
@@ -10,7 +11,7 @@ import { useOnUnmount } from '@/hooks'
 import { Metronome as MetronomeIcon } from '@/icons'
 import { Song, SongConfig, VisualizationMode } from '@/types'
 import clsx from 'clsx'
-import { getDefaultStore, useAtomValue } from 'jotai'
+import { getDefaultStore, useAtom, useAtomValue } from 'jotai'
 import {
   AudioWaveform,
   ChevronDown,
@@ -49,7 +50,11 @@ const TRANSPOSE_OPTIONS = Array.from({ length: 25 }, (_, index) => index - 12).m
   name: value === 0 ? '0' : value > 0 ? `+${value}` : value.toString(),
 }))
 
-const SCORE_SIZES = [
+const ALLOWED_WRONG_KEYS = [0, 0.04, 0.08, 0.15, 0.2, 0.3].map((share) => ({
+  id: share.toString(),
+  name: `${Math.round(share * 100)}%`,
+}))
+const MUSIC_SHEET_SIZES = [
   { id: '0.75', name: 'Small' },
   { id: '1', name: 'Normal' },
   { id: '1.3', name: 'Large' },
@@ -60,8 +65,9 @@ const miniPlayer = new Player(getDefaultStore())
 export default function SettingsPanel(props: SidebarProps) {
   const { left, right, visualization, waiting, noteLabels, coloredNotes, keySignature, transpose } =
     props.config
-  const { followPlaying = true, scoreZoom = 1 } = props.config
+  const { smartSheet = true, musicSheetZoom = 1 } = props.config
   const { onClose, onLoopToggled, isLooping } = props
+  const [allowedWrongKeys, setAllowedWrongKeys] = useAtom(allowedWrongKeysAtom)
   const player = usePlayer()
   const bpmModifier = useAtomValue(player.getBpmModifier())
   const bpm = useAtomValue(player.getBpm())
@@ -432,7 +438,7 @@ export default function SettingsPanel(props: SidebarProps) {
               selectedKey={visualization}
               onSelectionChange={(key) => handleVisualization(key as VisualizationMode)}
               items={[
-                { id: 'score', name: 'Score' },
+                { id: 'music-sheet', name: 'Music sheet' },
                 { id: 'sheet', name: 'Sheet hero' },
                 { id: 'falling-notes', name: 'Piano roll' },
               ]}
@@ -442,26 +448,38 @@ export default function SettingsPanel(props: SidebarProps) {
           </SettingRow>
           {visualization !== 'falling-notes' && (
             <div className="ml-2 flex flex-col gap-3 border-l border-[#2b2a33] pl-9">
-              {visualization === 'score' && (
+              {visualization === 'music-sheet' && (
                 <>
-                  <SettingRow title="Follow my playing" subtitle="While playback is paused">
+                  <SettingRow title="Smart sheet" subtitle="Follows your playing while paused">
                     <SidebarSwitch
-                      isSelected={followPlaying}
-                      onChange={(followPlaying) =>
-                        props.onChange({ ...props.config, followPlaying })
-                      }
+                      isSelected={smartSheet}
+                      onChange={(smartSheet) => props.onChange({ ...props.config, smartSheet })}
                     />
                   </SettingRow>
-                  <SettingRow title="Score size">
+                  {smartSheet && (
+                    <SettingRow title="Wrong keys allowed" subtitle="Smart sheet, for all songs">
+                      <Select
+                        aria-label="Wrong keys allowed"
+                        className="w-20"
+                        size="sm"
+                        selectedKey={allowedWrongKeys.toString()}
+                        onSelectionChange={(key) => setAllowedWrongKeys(Number(key))}
+                        items={ALLOWED_WRONG_KEYS}
+                      >
+                        {(item) => <SelectItem>{item.name}</SelectItem>}
+                      </Select>
+                    </SettingRow>
+                  )}
+                  <SettingRow title="Music sheet size">
                     <Select
-                      aria-label="Score size"
+                      aria-label="Music sheet size"
                       className="w-24"
                       size="sm"
-                      selectedKey={scoreZoom.toString()}
+                      selectedKey={musicSheetZoom.toString()}
                       onSelectionChange={(key) =>
-                        props.onChange({ ...props.config, scoreZoom: Number(key) })
+                        props.onChange({ ...props.config, musicSheetZoom: Number(key) })
                       }
-                      items={SCORE_SIZES}
+                      items={MUSIC_SHEET_SIZES}
                     >
                       {(item) => <SelectItem>{item.name}</SelectItem>}
                     </Select>

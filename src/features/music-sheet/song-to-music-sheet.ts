@@ -1,19 +1,19 @@
 import { KEY_SIGNATURE, transposeKeySignature, transposeMidi } from '@/features/theory'
 import type { Hand, HandSettings, Song } from '@/types'
 import { inferKeySignature } from './pitch-spelling'
-import { buildStaffRhythm, ScoreMeasure, StaffRhythm, TimedNote, UNITS_PER_QUARTER } from './rhythm'
+import { buildStaffRhythm, SheetMeasure, StaffRhythm, TimedNote, UNITS_PER_QUARTER } from './rhythm'
 
 export type Clef = 'treble' | 'bass'
-export type KeyedMeasure = ScoreMeasure & { key: KEY_SIGNATURE }
+export type KeyedMeasure = SheetMeasure & { key: KEY_SIGNATURE }
 export type Staff = StaffRhythm & { clefs: Clef[] }
 
-export type Score = {
+export type MusicSheet = {
   measures: KeyedMeasure[]
   staves: [Staff, Staff]
   quarterBpm?: number
 }
 
-export type ScoreOptions = {
+export type MusicSheetOptions = {
   hands: HandSettings
   transpose: number
   keySignature?: KEY_SIGNATURE
@@ -38,7 +38,7 @@ function findLatest<T extends { time: number }>(events: T[], time: number): T | 
   return events.findLast((event) => event.time <= time + toleranceSeconds)
 }
 
-function buildMeasures(song: Song, { keySignature, transpose }: ScoreOptions): KeyedMeasure[] {
+function buildMeasures(song: Song, { keySignature, transpose }: MusicSheetOptions): KeyedMeasure[] {
   const inferredKey = inferKeySignature(song.notes.map((note) => note.midiNote))
   const starts = song.measures.map((measure) => Math.round(secondsToUnits(song, measure.time)))
   return song.measures.map((measure, i) => {
@@ -95,7 +95,7 @@ function getAveragePitch(notes: TimedNote[]) {
 /** Change clef only when two measures in a row with notes would sit far off the staff. */
 export function chooseClefs(
   notes: TimedNote[],
-  measures: ScoreMeasure[],
+  measures: SheetMeasure[],
   initialClef: Clef,
 ): Clef[] {
   const averages = measures.map(({ start, length }) =>
@@ -116,8 +116,8 @@ export function chooseClefs(
   })
 }
 
-/** Work out the written score for a song: measures, keys, clefs and rhythm for both hands. */
-export function songToScore(song: Song, options: ScoreOptions): Score {
+/** Work out the written music for a song: measures, keys, clefs and rhythm for both hands. */
+export function songToMusicSheet(song: Song, options: MusicSheetOptions): MusicSheet {
   const measures = buildMeasures(song, options)
   const { left, right } = getNotesByHand(song, options.hands, options.transpose)
   const buildStaff = (notes: TimedNote[], initialClef: Clef): Staff => ({

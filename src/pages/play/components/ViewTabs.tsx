@@ -3,7 +3,7 @@ import clsx from 'clsx'
 import { ToggleButton, ToggleButtonGroup } from 'react-aria-components'
 
 const VIEWS: { id: VisualizationMode; name: string }[] = [
-  { id: 'score', name: 'Score' },
+  { id: 'music-sheet', name: 'Music sheet' },
   { id: 'sheet', name: 'Sheet hero' },
   { id: 'falling-notes', name: 'Piano roll' },
 ]

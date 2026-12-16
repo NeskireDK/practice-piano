@@ -2,14 +2,14 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
 import parseMidi from '../parsers/parse-midi'
 import { getDefaultSongSettings, getHandSettings } from '../SongVisualization/utils'
-import { scoreToMusicXml } from './musicxml'
+import { DrawnSystem, getScrollTarget } from './music-sheet-layout'
+import { musicSheetToXml } from './musicxml'
 import { splitIntoNoteValues } from './note-values'
 import { inferKeySignature, spellPitch } from './pitch-spelling'
-import { buildStaffRhythm, ScoreMeasure } from './rhythm'
-import { DrawnSystem, getScrollTarget } from './score-layout'
-import { songToScore } from './song-to-score'
+import { buildStaffRhythm, SheetMeasure } from './rhythm'
+import { songToMusicSheet } from './song-to-music-sheet'
 
-const COMMON_TIME: ScoreMeasure = { start: 0, length: 96, numerator: 4, denominator: 4 }
+const COMMON_TIME: SheetMeasure = { start: 0, length: 96, numerator: 4, denominator: 4 }
 const SONG_DIR = 'public/music/songs'
 
 function play(midiNote: number, start: number, end: number) {
@@ -67,13 +67,13 @@ describe('splitIntoNoteValues', () => {
   })
 })
 
-describe('scoreToMusicXml', () => {
+describe('musicSheetToXml', () => {
   for (const file of readdirSync(SONG_DIR).filter((name) => name.endsWith('.mid'))) {
     it(`fills every bar of ${file} exactly`, () => {
       const song = parseMidi(new Uint8Array(readFileSync(`${SONG_DIR}/${file}`)))
       const hands = getHandSettings(getDefaultSongSettings(song))
-      const score = songToScore(song, { hands, transpose: 0 })
-      const { window } = new JSDOM(scoreToMusicXml(score), { contentType: 'text/xml' })
+      const musicSheet = songToMusicSheet(song, { hands, transpose: 0 })
+      const { window } = new JSDOM(musicSheetToXml(musicSheet), { contentType: 'text/xml' })
       const measures = [...window.document.querySelectorAll('measure')]
 
       expect(measures.length).toBe(song.measures.length)
@@ -84,7 +84,7 @@ describe('scoreToMusicXml', () => {
           const length = Number(note.querySelector('duration')!.textContent)
           lengthByVoice.set(voice, (lengthByVoice.get(voice) ?? 0) + length)
         }
-        expect(new Set(lengthByVoice.values())).toEqual(new Set([score.measures[i].length]))
+        expect(new Set(lengthByVoice.values())).toEqual(new Set([musicSheet.measures[i].length]))
       })
     })
   }

@@ -1,4 +1,4 @@
-import { getBeatLength, getCellLength, ScoreMeasure, UNITS_PER_QUARTER } from './rhythm'
+import { getBeatLength, getCellLength, SheetMeasure, UNITS_PER_QUARTER } from './rhythm'
 
 export type NoteValue = { length: number; type: string; dots: number; isTriplet: boolean }
 export type PlacedValue = NoteValue & { start: number }
@@ -36,7 +36,7 @@ const SYNCOPATED_LENGTHS = [24, 36]
 export function getTripletCellStart(
   position: number,
   tripletCells: Set<number>,
-  measure: ScoreMeasure,
+  measure: SheetMeasure,
 ): number | undefined {
   const cellLength = getCellLength(measure)
   const offset = position - measure.start
@@ -48,7 +48,7 @@ export function getTripletCellStart(
 export function splitIntoNoteValues(
   start: number,
   end: number,
-  measure: ScoreMeasure,
+  measure: SheetMeasure,
   tripletCells: Set<number>,
 ): PlacedValue[] {
   const placed: PlacedValue[] = []

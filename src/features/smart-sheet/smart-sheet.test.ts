@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
+import type { TimedNote } from '../music-sheet/rhythm'
+import { getNotesByHand } from '../music-sheet/song-to-music-sheet'
 import parseMidi from '../parsers/parse-midi'
 import { getDefaultSongSettings, getHandSettings } from '../SongVisualization/utils'
-import type { TimedNote } from './rhythm'
-import { ScoreFollower } from './score-follower'
-import { getNotesByHand } from './song-to-score'
+import { SmartSheet } from './smart-sheet'
 
 function loadNotes(file: string) {
   const song = parseMidi(new Uint8Array(readFileSync(`public/music/songs/${file}`)))
@@ -41,13 +41,13 @@ function isRightPlace(notes: TimedNote[], position: number, truth: number) {
 }
 
 function getFollowedShare(
-  follower: ScoreFollower,
+  smartSheet: SmartSheet,
   played: TimedNote[],
-  score = played,
+  song = played,
   getPressedKey = (note: TimedNote) => note.midiNote,
 ) {
   const followed = played.filter((note) =>
-    isRightPlace(score, follower.press(getPressedKey(note)), note.start),
+    isRightPlace(song, smartSheet.press(getPressedKey(note)), note.start),
   )
   return followed.length / played.length
 }
@@ -56,24 +56,27 @@ const songs = ['fur-elise.mid', 'canon-in-d.mid', 'minuet-in-g-major.mid', 'gymn
 
 const songsWithDistinctPassages = songs.filter((file) => file !== 'canon-in-d.mid')
 
-describe('ScoreFollower', () => {
+describe('SmartSheet', () => {
   for (const file of songs) {
     const hands = loadNotes(file)
     const bothHands = inOrder([...hands.left, ...hands.right])
 
     it(`follows ${file} from start to end`, () => {
-      expect(getFollowedShare(new ScoreFollower(hands), bothHands)).toBe(1)
+      expect(getFollowedShare(new SmartSheet(hands), bothHands)).toBe(1)
     })
 
     it(`follows only the right hand of ${file}`, () => {
       const rightHand = inOrder(hands.right)
-      expect(getFollowedShare(new ScoreFollower(hands), rightHand)).toBeGreaterThan(0.95)
+      expect(getFollowedShare(new SmartSheet(hands), rightHand)).toBeGreaterThan(0.95)
     })
 
-    it(`keeps up with one wrong key in ten in ${file}`, () => {
+    it.each([
+      { slips: 0.04, allowed: 0.08 },
+      { slips: 0.1, allowed: 0.2 },
+    ])(`keeps up with slips in ${file}: %o`, ({ slips, allowed }) => {
       const random = createRandom(7)
-      const slip = (note: TimedNote) => note.midiNote + (random() < 0.1 ? 1 : 0)
-      const share = getFollowedShare(new ScoreFollower(hands), bothHands, bothHands, slip)
+      const slip = (note: TimedNote) => note.midiNote + (random() < slips ? 1 : 0)
+      const share = getFollowedShare(new SmartSheet(hands, allowed), bothHands, bothHands, slip)
       expect(share).toBeGreaterThan(0.95)
     })
   }
@@ -83,13 +86,13 @@ describe('ScoreFollower', () => {
     const bothHands = inOrder([...hands.left, ...hands.right])
 
     it(`goes back when a passage of ${file} is repeated`, () => {
-      const follower = new ScoreFollower(hands)
+      const smartSheet = new SmartSheet(hands)
       const passage = bothHands.slice(40, 80)
       const keysToRecognize = 12
-      follower.moveTo(passage[0].start)
+      smartSheet.moveTo(passage[0].start)
       for (let repetition = 0; repetition < 4; repetition++) {
-        getFollowedShare(follower, passage.slice(0, keysToRecognize), bothHands)
-        const share = getFollowedShare(follower, passage.slice(keysToRecognize), bothHands)
+        getFollowedShare(smartSheet, passage.slice(0, keysToRecognize), bothHands)
+        const share = getFollowedShare(smartSheet, passage.slice(keysToRecognize), bothHands)
         expect(share).toBeGreaterThan(0.9)
       }
     })
@@ -97,25 +100,37 @@ describe('ScoreFollower', () => {
 
   it('stays put while unrelated keys are pressed', () => {
     const hands = loadNotes('fur-elise.mid')
-    const follower = new ScoreFollower(hands)
+    const smartSheet = new SmartSheet(hands, 0.3)
     const random = createRandom(3)
-    follower.moveTo(500)
+    smartSheet.moveTo(500)
     const positions = Array.from({ length: 200 }, () =>
-      follower.press(30 + Math.floor(random() * 60)),
+      smartSheet.press(30 + Math.floor(random() * 60)),
     )
     expect(Math.max(...positions.map((position) => Math.abs(position - 500)))).toBeLessThan(BAR * 2)
   })
 
+  it('forgives more wrong keys when allowed to', () => {
+    const hands = loadNotes('fur-elise.mid')
+    const notes = inOrder([...hands.left, ...hands.right]).slice(0, 300)
+    const getShare = (allowedWrongKeys: number) => {
+      const random = createRandom(11)
+      const slip = (note: TimedNote) => note.midiNote + (random() < 0.2 ? 1 : 0)
+      return getFollowedShare(new SmartSheet(hands, allowedWrongKeys), notes, notes, slip)
+    }
+    expect(getShare(0.3)).toBeGreaterThan(0.95)
+    expect(getShare(0.04)).toBeLessThan(getShare(0.3))
+  })
+
   it('finds a far passage after a handful of keys', () => {
     const hands = loadNotes('fur-elise.mid')
-    const follower = new ScoreFollower(hands)
+    const smartSheet = new SmartSheet(hands)
     const notes = inOrder([...hands.left, ...hands.right])
     const passage = notes.slice(600, 630)
-    getFollowedShare(follower, passage.slice(0, 10), notes)
-    expect(getFollowedShare(follower, passage.slice(10), notes)).toBe(1)
+    getFollowedShare(smartSheet, passage.slice(0, 10), notes)
+    expect(getFollowedShare(smartSheet, passage.slice(10), notes)).toBe(1)
   })
 
   it('handles a song without notes', () => {
-    expect(new ScoreFollower({ left: [], right: [] }).press(60)).toBe(0)
+    expect(new SmartSheet({ left: [], right: [] }).press(60)).toBe(0)
   })
 })
