@@ -3,6 +3,7 @@ import type { Bpm, Song, SongMeasure, SongNote, Tracks } from '../../../src/type
 import { isBlack, KEY_SIGNATURE } from '../theory'
 
 type TimeSignatureEvent = { ticks: number; timeSignature: [number, number] }
+const SHORTEST_OPENING_BAR_IN_QUARTERS = 1 / 24
 const DEFAULT_TIME_SIGNATURE: TimeSignatureEvent = { ticks: 0, timeSignature: [4, 4] }
 
 function sort<T extends { time: number }>(arr: T[]): T[] {
@@ -22,7 +23,9 @@ function getTimeSignatureEvents(parsed: tonejs.Midi): TimeSignatureEvent[] {
         ticks: event.ticks,
         timeSignature: normalizeTimeSignature(event.timeSignature),
       }))
-    return events[0].ticks > 0 ? [DEFAULT_TIME_SIGNATURE, ...events] : events
+    const [first, ...later] = events
+    const startsWithSong = first.ticks < parsed.header.ppq * SHORTEST_OPENING_BAR_IN_QUARTERS
+    return startsWithSong ? [{ ...first, ticks: 0 }, ...later] : [DEFAULT_TIME_SIGNATURE, ...events]
   }
   return [DEFAULT_TIME_SIGNATURE]
 }

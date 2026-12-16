@@ -87,6 +87,8 @@ export default function MusicSheetView({ song, config, hands }: MusicSheetViewPr
 
     const draw = async () => {
       setStatus('drawing')
+      layoutRef.current = null
+      soundingRef.current.clear()
       const container = document.createElement('div')
       container.style.width = `${sheetWidth - 2 * SIDE_PADDING}px`
       container.style.visibility = 'hidden'
@@ -117,8 +119,6 @@ export default function MusicSheetView({ song, config, hands }: MusicSheetViewPr
     return () => {
       isCancelled = true
       clearTimeout(scheduledDraw)
-      layoutRef.current = null
-      soundingRef.current.clear()
     }
   }, [musicXml, musicSheet, sheetWidth, zoom, isEmpty])
 

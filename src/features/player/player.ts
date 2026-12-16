@@ -364,11 +364,7 @@ export class Player {
     const timeSignatures = song?.timeSignatures
 
     if (timeSignatures && timeSignatures.length > 0) {
-      const index = timeSignatures.findIndex((sig) => sig.time > time) - 1
-      if (index >= 0) {
-        return timeSignatures[index]
-      }
-      return timeSignatures[0] ?? DEFAULT_TIME_SIGNATURE
+      return timeSignatures.findLast((sig) => sig.time <= time) ?? timeSignatures[0]
     }
 
     return song?.timeSignature ?? DEFAULT_TIME_SIGNATURE
