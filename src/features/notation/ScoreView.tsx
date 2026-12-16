@@ -1,0 +1,203 @@
+import { usePlayer } from '@/features/player'
+import { HAND_COLORS } from '@/features/SongVisualization/handColors'
+import { useRAFLoop, useSize } from '@/hooks'
+import type { HandSettings, Song, SongConfig } from '@/types'
+import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
+import { MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { scoreToMusicXml } from './musicxml'
+import {
+  DrawnNote,
+  findMeasure,
+  getPlayheadX,
+  getPositionAt,
+  getScrollTarget,
+  readScoreLayout,
+  ScoreLayout,
+} from './score-layout'
+import { secondsToUnits, songToScore, unitsToSeconds } from './song-to-score'
+import { useScoreFollower } from './use-score-follower'
+
+type ScoreViewProps = { song: Song; config: SongConfig; hands: HandSettings }
+type Status = 'drawing' | 'ready' | 'failed'
+
+const NARROW_SCREEN = 640
+const SIDE_PADDING = 16
+const SCROLL_MARGIN = 48
+const PLAYHEAD_WIDTH = 14
+const STAFF_COLORS = [HAND_COLORS.right.black, HAND_COLORS.left.black]
+
+async function createScoreDisplay(container: HTMLElement): Promise<OpenSheetMusicDisplay> {
+  const { OpenSheetMusicDisplay } = await import('opensheetmusicdisplay')
+  return new OpenSheetMusicDisplay(container, {
+    autoResize: false,
+    backend: 'svg',
+    disableCursor: true,
+    drawTitle: false,
+    drawSubtitle: false,
+    drawComposer: false,
+    drawLyricist: false,
+    drawPartNames: false,
+    setWantedStemDirectionByXml: true,
+  })
+}
+
+function colorNote(note: DrawnNote, color: string) {
+  note.elements.forEach((element) => {
+    element.style.fill = color
+    element.style.stroke = color
+  })
+}
+
+/** The whole song as sheet music, with a marker that moves along and lines that stay in view. */
+export default function ScoreView({ song, config, hands }: ScoreViewProps) {
+  const player = usePlayer()
+  const { width, measureRef } = useSize()
+  const scrollerRef = useRef<HTMLDivElement>(null)
+  const sheetRef = useRef<HTMLDivElement>(null)
+  const playheadRef = useRef<HTMLDivElement>(null)
+  const layoutRef = useRef<ScoreLayout>(null)
+  const soundingRef = useRef<Set<DrawnNote>>(new Set())
+  const lastSystemRef = useRef<number>(undefined)
+  const [status, setStatus] = useState<Status>('drawing')
+
+  const handsKey = JSON.stringify(hands)
+  const stableHands = useMemo<HandSettings>(() => JSON.parse(handsKey), [handsKey])
+  const { keySignature, transpose, scoreZoom = 1, followPlaying = true } = config
+  const zoom = scoreZoom * (width < NARROW_SCREEN ? 0.7 : 1)
+  const sheetWidth = Math.floor(width)
+
+  const score = useMemo(
+    () => songToScore(song, { hands: stableHands, transpose, keySignature }),
+    [song, stableHands, transpose, keySignature],
+  )
+  const musicXml = useMemo(() => scoreToMusicXml(score), [score])
+
+  useScoreFollower({ player, song, hands: stableHands, transpose, isEnabled: followPlaying })
+
+  useEffect(() => {
+    const sheet = sheetRef.current
+    if (!sheet || sheetWidth === 0 || score.measures.length === 0) {
+      return
+    }
+    let isCancelled = false
+    setStatus('drawing')
+
+    const draw = async () => {
+      const container = document.createElement('div')
+      container.style.width = `${sheetWidth - 2 * SIDE_PADDING}px`
+      container.style.visibility = 'hidden'
+      sheet.replaceChildren(container)
+      const display = await createScoreDisplay(container)
+      await display.load(musicXml)
+      if (isCancelled) {
+        return
+      }
+      display.Zoom = zoom
+      display.render()
+      layoutRef.current = readScoreLayout(display, score)
+      lastSystemRef.current = undefined
+      container.style.visibility = 'visible'
+      setStatus('ready')
+    }
+
+    draw().catch((error) => {
+      console.error('Could not draw the sheet music', error)
+      if (!isCancelled) {
+        setStatus('failed')
+      }
+    })
+    return () => {
+      isCancelled = true
+      layoutRef.current = null
+      soundingRef.current.clear()
+    }
+  }, [musicXml, score, sheetWidth, zoom])
+
+  const keepInView = useCallback((systemIndex: number) => {
+    const scroller = scrollerRef.current
+    const layout = layoutRef.current
+    if (!scroller || !layout) {
+      return
+    }
+    const viewport = { top: scroller.scrollTop, height: scroller.clientHeight }
+    const target = getScrollTarget(layout.systems, systemIndex, viewport, SCROLL_MARGIN)
+    if (target !== undefined) {
+      scroller.scrollTo({ top: target, behavior: 'smooth' })
+    }
+  }, [])
+
+  const updatePlayhead = useCallback(() => {
+    const layout = layoutRef.current
+    const playhead = playheadRef.current
+    if (!layout || !playhead) {
+      return
+    }
+    const position = secondsToUnits(song, player.getTime())
+    const measure = findMeasure(layout, position)
+    if (!measure) {
+      return
+    }
+    const system = layout.systems[measure.systemIndex]
+    const x = getPlayheadX(measure, position) + SIDE_PADDING - PLAYHEAD_WIDTH / 2
+    playhead.style.transform = `translate(${x}px, ${system.top}px)`
+    playhead.style.height = `${system.bottom - system.top}px`
+
+    const sounding = new Set(
+      measure.notes.filter((note) => note.start <= position && position < note.end),
+    )
+    soundingRef.current.forEach((note) => {
+      if (!sounding.has(note)) {
+        colorNote(note, '')
+      }
+    })
+    sounding.forEach((note) => {
+      if (!soundingRef.current.has(note)) {
+        colorNote(note, STAFF_COLORS[note.staffIndex])
+      }
+    })
+    soundingRef.current = sounding
+
+    if (lastSystemRef.current !== measure.systemIndex) {
+      lastSystemRef.current = measure.systemIndex
+      keepInView(measure.systemIndex)
+    }
+  }, [keepInView, player, song])
+  useRAFLoop(updatePlayhead)
+
+  const handleClick = (event: MouseEvent<HTMLDivElement>) => {
+    const layout = layoutRef.current
+    if (!layout) {
+      return
+    }
+    const bounds = event.currentTarget.getBoundingClientRect()
+    const x = event.clientX - bounds.left - SIDE_PADDING
+    const position = getPositionAt(layout, x, event.clientY - bounds.top)
+    if (position !== undefined) {
+      player.seek(unitsToSeconds(song, position))
+    }
+  }
+
+  const isEmpty = score.measures.length === 0
+  return (
+    <div ref={scrollerRef} className="absolute inset-0 overflow-x-hidden overflow-y-auto bg-white">
+      <div ref={measureRef} className="relative min-h-full cursor-pointer" onClick={handleClick}>
+        <div
+          ref={playheadRef}
+          data-testid="score-playhead"
+          className="pointer-events-none absolute top-0 left-0 rounded-sm bg-violet-500/25"
+          style={{ width: PLAYHEAD_WIDTH, visibility: status === 'ready' ? 'visible' : 'hidden' }}
+        />
+        <div ref={sheetRef} style={{ padding: `0 ${SIDE_PADDING}px` }} />
+      </div>
+      {(isEmpty || status !== 'ready') && (
+        <p className="absolute inset-x-0 top-1/3 text-center text-sm text-gray-500">
+          {isEmpty
+            ? 'This song has no notes to show.'
+            : status === 'failed'
+              ? 'The sheet music could not be drawn. Try Sheet hero or Piano roll instead.'
+              : 'Drawing the sheet music…'}
+        </p>
+      )}
+    </div>
+  )
+}

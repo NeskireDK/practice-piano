@@ -78,6 +78,7 @@ export type Song = {
   timeSignature?: { numerator: number; denominator: number }
   timeSignatures?: Array<{ time: number; numerator: number; denominator: number }>
   keySignature?: KEY_SIGNATURE
+  keySignatures?: Array<{ time: number; key: KEY_SIGNATURE }>
   items: Array<SongNote | SongMeasure>
   ppq: number
   secondsToTicks: (seconds: number) => number
@@ -85,7 +86,7 @@ export type Song = {
 }
 
 export type Clef = 'bass' | 'treble'
-export type VisualizationMode = 'falling-notes' | 'sheet'
+export type VisualizationMode = 'score' | 'sheet' | 'falling-notes'
 export type Hand = 'both' | 'left' | 'right' | 'none'
 export type SongConfig = {
   left: boolean
@@ -104,6 +105,8 @@ export type SongConfig = {
     emphasizeFirst: boolean
   }
   visualization: VisualizationMode
+  scoreZoom?: number
+  followPlaying?: boolean
   noteLabels: NOTE_LABELS
   coloredNotes: boolean
   skipMissedNotes: boolean

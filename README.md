@@ -1,16 +1,22 @@
 # Practice Piano
 
-A free web app for practising piano with a MIDI keyboard. Load any MIDI file, watch it as falling notes or on a staff, slow it down, loop it, and let it wait for you to hit the right key.
+A free web app for practising piano with a MIDI keyboard. Load any MIDI file, read it as sheet music or watch it as falling notes, slow it down, loop it, and let it wait for you to hit the right key.
 
-<img alt="Sheet Hero view" src="./public/images/mode_sheet_hero_readme.png" style="max-width: 100%"/>
+<img alt="Score view with Für Elise" src="./public/images/mode_score_readme.png" style="max-width: 100%"/>
+
+Three views, one tab each:
+
+- **Score**: the whole song as sheet music, made from the MIDI file in your browser. While playback is paused, play on your keyboard and the page follows you: it finds your place from the last 20 keys, puts up with about one wrong key in five, and goes back when you repeat a passage. Click anywhere in the score to move there.
+- **Sheet hero**: notes scrolling by on a staff.
+- **Piano roll**: notes falling onto a keyboard.
+
+A MIDI file holds only notes, timing, key and meter, so the score has no fingering, slurs or dynamics, and looser recordings look messier than songs exported from a notation program.
 
 ## Relationship to Sightread
 
 This is a **modified version** of [Sightread](https://github.com/sightread/sightread), forked on 2026-12-15 from commit `3836a79`, the last public release before its development moved to a private repository. It is an independent project, not affiliated with or endorsed by Sightread Studio, LLC.
 
-Changes so far: new name and icon, Google Analytics and affiliate links removed, soundfonts served from this repository's releases, third-party license notices added, and build and hosting scripts. The git history has the details.
-
-The aim is full engraved sheet music that follows the player, staying on the passage being repeated.
+Changes so far: new name and icon, Google Analytics and affiliate links removed, soundfonts served from this repository's releases, third-party license notices added, build and hosting scripts, your own song folder, and the Score view. The git history has the details.
 
 ## Run it locally
 
@@ -63,6 +69,7 @@ Browsers only allow MIDI keyboards on HTTPS pages (or `localhost`), so put it be
 ## Licenses
 
 - The app: [GPL-3.0](LICENSE), © 2025 Sightread Studio, LLC and contributors, with changes © 2026 André Eriksen and contributors.
+- Sheet music drawing: [OpenSheetMusicDisplay](https://github.com/opensheetmusicdisplay/opensheetmusicdisplay) (BSD-3-Clause), which includes VexFlow (MIT). All third-party notices ship with the app in `/third-party-licenses.txt`.
 - Instrument sounds: FluidR3_GM by Frank Wen (CC BY 3.0 US) and SalC5Light2 by 陈俊豪, based on Salamander Grand Piano by Alexander Holm (CC BY 3.0).
 - Built-in songs: source and license for each in [`src/manifest.json`](src/manifest.json), also shown on the About page. The short practice patterns in `public/music/irish` come from Sightread, which does not state their origin.
 - Music fonts: SIL Open Font License, see `src/styles/fonts`.

@@ -1,0 +1,43 @@
+import type { VisualizationMode } from '@/types'
+import clsx from 'clsx'
+import { ToggleButton, ToggleButtonGroup } from 'react-aria-components'
+
+const VIEWS: { id: VisualizationMode; name: string }[] = [
+  { id: 'score', name: 'Score' },
+  { id: 'sheet', name: 'Sheet hero' },
+  { id: 'falling-notes', name: 'Piano roll' },
+]
+
+type ViewTabsProps = {
+  selected: VisualizationMode
+  onSelect: (view: VisualizationMode) => void
+}
+
+export default function ViewTabs({ selected, onSelect }: ViewTabsProps) {
+  return (
+    <ToggleButtonGroup
+      aria-label="View"
+      selectionMode="single"
+      disallowEmptySelection
+      selectedKeys={[selected]}
+      onSelectionChange={(keys) => onSelect([...keys][0] as VisualizationMode)}
+      className="flex rounded-lg border border-[#2b2a33] bg-[#0f1014] p-0.5"
+    >
+      {VIEWS.map(({ id, name }) => (
+        <ToggleButton
+          key={id}
+          id={id}
+          className={({ isSelected, isFocusVisible }) =>
+            clsx(
+              'cursor-pointer rounded-md px-2 py-1.5 text-xs font-semibold whitespace-nowrap outline-none sm:px-4 sm:text-sm',
+              isSelected ? 'bg-[#322e3b] text-white' : 'text-gray-400 hover:text-white',
+              isFocusVisible && 'ring-2 ring-violet-400',
+            )
+          }
+        >
+          {name}
+        </ToggleButton>
+      ))}
+    </ToggleButtonGroup>
+  )
+}

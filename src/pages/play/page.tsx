@@ -2,6 +2,7 @@ import Toast from '@/components/Toast'
 import { useSong } from '@/features/data'
 import { useSongMetadata } from '@/features/data/library'
 import midiState from '@/features/midi'
+import { ScoreView } from '@/features/notation'
 import { requiresPermissionAtom, scanFolders } from '@/features/persist/persistence'
 import { usePlayer } from '@/features/player'
 import {
@@ -19,7 +20,7 @@ import {
   useSongSettings,
   useWakeLock,
 } from '@/hooks'
-import { MidiStateEvent, SongSource } from '@/types'
+import { MidiStateEvent, SongSource, VisualizationMode } from '@/types'
 import { round } from '@/utils'
 import * as RadixToast from '@radix-ui/react-toast'
 import clsx from 'clsx'
@@ -102,6 +103,8 @@ function SongNotFound({ songTitle, onGoBack }: { songTitle?: string; onGoBack: (
     </div>
   )
 }
+
+const VIEW_ORDER: VisualizationMode[] = ['score', 'sheet', 'falling-notes']
 
 export default function PlaySongPage() {
   const [searchParams, _setSearchParams] = useSearchParams()
@@ -319,11 +322,8 @@ export default function PlaySongPage() {
     } else if (evt.code === 'BracketRight') {
       setSongConfig({ ...songConfig, right: !songConfig.right })
     } else if (evt.shiftKey && evt.code === 'Quote') {
-      if (songConfig.visualization === 'falling-notes') {
-        setSongConfig({ ...songConfig, visualization: 'sheet' })
-      } else {
-        setSongConfig({ ...songConfig, visualization: 'falling-notes' })
-      }
+      const currentView = VIEW_ORDER.indexOf(songConfig.visualization)
+      handleViewSelect(VIEW_ORDER[(currentView + 1) % VIEW_ORDER.length])
     } else if (evt.code === 'Digit0') {
       player.seek(0)
     }
@@ -355,6 +355,10 @@ export default function PlaySongPage() {
         range,
       },
     })
+  }
+
+  const handleViewSelect = (visualization: VisualizationMode) => {
+    setSongConfig({ ...songConfig, visualization })
   }
 
   const handleWaitingToggle = () => {
@@ -413,23 +417,31 @@ export default function PlaySongPage() {
             onToggleSettings={() => setSettingsOpen((prev) => !prev)}
             onClickStats={() => setStatsVisible(!statsVisible)}
             statsVisible={statsVisible}
+            view={songConfig.visualization}
+            onSelectView={handleViewSelect}
           />
         )}
         <div
           className={clsx(
             'relative h-full min-h-0 min-w-0',
-            songConfig.visualization === 'sheet' ? 'bg-white' : 'bg-[#0f1014]',
+            songConfig.visualization === 'falling-notes' ? 'bg-[#0f1014]' : 'bg-white',
           )}
         >
-          <SongVisualizer
-            song={song}
-            config={songConfig}
-            hand={hand}
-            handSettings={getHandSettings(songConfig)}
-            selectedRange={selectedRange}
-            getTime={() => player.getTime()}
-            enableTouchscroll={songConfig.visualization === 'falling-notes'}
-          />
+          {songConfig.visualization === 'score' ? (
+            song && (
+              <ScoreView song={song} config={songConfig} hands={getHandSettings(songConfig)} />
+            )
+          ) : (
+            <SongVisualizer
+              song={song}
+              config={songConfig}
+              hand={hand}
+              handSettings={getHandSettings(songConfig)}
+              selectedRange={selectedRange}
+              getTime={() => player.getTime()}
+              enableTouchscroll={songConfig.visualization === 'falling-notes'}
+            />
+          )}
           {playerState.countingDown && countdownTotal > 0 && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
               <CountdownOverlay total={countdownTotal} remaining={countdownRemaining} />
