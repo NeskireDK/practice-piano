@@ -6,8 +6,8 @@ A free web app for practising piano with a MIDI keyboard. Load any MIDI file, re
 
 Three views, one tab each:
 
-- **Music sheet**: the whole song as sheet music, made from the MIDI file in your browser. Click anywhere to move there. **Smart sheet** makes the page follow you: while playback is paused, play on your keyboard and it finds your place from the last 20 keys, and goes back when you repeat a passage. It allows 8% wrong keys; change that under Settings, Display.
-- **Sheet hero**: notes scrolling by on a staff.
+- **Music sheet**: the whole song as sheet music, made from the MIDI file in your browser. Click anywhere to move there. The page can follow you: while playback is paused, play on your keyboard and it finds your place from the last 20 keys, and goes back when you repeat a passage. It allows 8% wrong keys; change that under Settings, Display.
+- **Smart sheet**: notes scrolling by on a staff.
 - **Piano roll**: notes falling onto a keyboard.
 
 A MIDI file holds only notes, timing, key and meter, so the music sheet has no fingering, slurs or dynamics, and looser recordings look messier than songs exported from a notation program.
@@ -16,7 +16,7 @@ A MIDI file holds only notes, timing, key and meter, so the music sheet has no f
 
 This is a **modified version** of [Sightread](https://github.com/sightread/sightread), forked on 2026-12-15 from commit `3836a79`, the last public release before its development moved to a private repository. It is an independent project, not affiliated with or endorsed by Sightread Studio, LLC.
 
-Changes so far: new name and icon, Google Analytics and affiliate links removed, soundfonts served from this repository's releases, third-party license notices added, build and hosting scripts, your own song folder, and Music sheet with Smart sheet. The git history has the details.
+Changes so far: new name and icon, Google Analytics and affiliate links removed, soundfonts served from this repository's releases, third-party license notices added, build and hosting scripts, your own song folder, the Music sheet view that follows your playing, and Sightread's scrolling staff view renamed to Smart sheet. What is planned is in [TODO.md](TODO.md). The git history has the details.
 
 ## Run it locally
 
@@ -69,7 +69,7 @@ Browsers only allow MIDI keyboards on HTTPS pages (or `localhost`), so put it be
 ## Licenses
 
 - The app: [GPL-3.0](LICENSE), © 2025 Sightread Studio, LLC and contributors, with changes © 2026 André Eriksen and contributors.
-- Sheet music drawing: [OpenSheetMusicDisplay](https://github.com/opensheetmusicdisplay/opensheetmusicdisplay) (BSD-3-Clause), which includes VexFlow (MIT). All third-party notices ship with the app in `/third-party-licenses.txt`.
+- Sheet music drawing: [OpenSheetMusicDisplay](https://github.com/opensheetmusicdisplay/opensheetmusicdisplay) (BSD-3-Clause), which includes VexFlow (MIT). MP3 export: [LAME](https://lame.sourceforge.io) (LGPL). All third-party notices ship with the app in `/third-party-licenses.txt`.
 - Instrument sounds: FluidR3_GM by Frank Wen (CC BY 3.0 US) and SalC5Light2 by 陈俊豪, based on Salamander Grand Piano by Alexander Holm (CC BY 3.0).
 - Built-in songs: source and license for each in [`src/manifest.json`](src/manifest.json), also shown on the About page. The short practice patterns in `public/music/irish` come from Sightread, which does not state their origin.
 - Music fonts: SIL Open Font License, see `src/styles/fonts`.

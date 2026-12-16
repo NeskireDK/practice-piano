@@ -16,12 +16,13 @@ function normalizeTimeSignature(timeSignature: number[]): [number, number] {
 
 function getTimeSignatureEvents(parsed: tonejs.Midi): TimeSignatureEvent[] {
   if (parsed.header.timeSignatures.length > 0) {
-    return [...parsed.header.timeSignatures]
+    const events = [...parsed.header.timeSignatures]
       .sort((a, b) => a.ticks - b.ticks)
       .map((event) => ({
         ticks: event.ticks,
         timeSignature: normalizeTimeSignature(event.timeSignature),
       }))
+    return events[0].ticks > 0 ? [DEFAULT_TIME_SIGNATURE, ...events] : events
   }
   return [DEFAULT_TIME_SIGNATURE]
 }
@@ -166,7 +167,8 @@ export default function parseMidi(midiData: Uint8Array): Song {
     }),
   )
   const primaryTimeSigEvent =
-    timeSigEvents.find((event) => event.timeSignature[0] > 1) ?? timeSigEvents[0]
+    timeSigEvents.find((event) => event !== DEFAULT_TIME_SIGNATURE && event.timeSignature[0] > 1) ??
+    timeSigEvents[0]
   const timeSignature = primaryTimeSigEvent?.timeSignature ?? [4, 4]
 
   const keySignatureEvents = getKeySignatureEvents(parsed)
@@ -183,6 +185,10 @@ export default function parseMidi(midiData: Uint8Array): Song {
     }
   }
 
+  const firstOtherKey = keySignatureEvents.findIndex((event) => event.key !== 'C')
+  const eventsAfterDoubtfulC = firstOtherKey === -1 ? [] : keySignatureEvents.slice(firstOtherKey)
+  const trustedKeyEvents = keySignature ? keySignatureEvents : eventsAfterDoubtfulC
+
   const noteEndTimes = notes.map((note) => note.time + note.duration)
   const duration = noteEndTimes.length > 0 ? Math.max(...noteEndTimes) : 0
 
@@ -196,12 +202,10 @@ export default function parseMidi(midiData: Uint8Array): Song {
     timeSignature: { numerator: timeSignature[0], denominator: timeSignature[1] },
     timeSignatures,
     keySignature,
-    keySignatures: keySignature
-      ? keySignatureEvents.map(({ ticks, key }) => ({
-          time: parsed.header.ticksToSeconds(ticks),
-          key,
-        }))
-      : undefined,
+    keySignatures: trustedKeyEvents.map(({ ticks, key }) => ({
+      time: parsed.header.ticksToSeconds(ticks),
+      key,
+    })),
     items: sort([...measures, ...notes]),
     ppq: parsed.header.ppq,
     secondsToTicks: (n) => parsed.header.secondsToTicks(n),

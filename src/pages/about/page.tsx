@@ -87,25 +87,25 @@ function WhatSection() {
       <Sizer height={24} />
       <p>
         For those who want to learn sheet music, Practice Piano offers{' '}
-        <span className="italic">Sheet Hero</span> mode. Sheet Hero is a halfway point between the
+        <span className="italic">Smart sheet</span> mode. Smart sheet is a halfway point between the
         simplicity of falling notes and the full complexity of sheet music. Notes are laid out on a
-        musical staff, but timing is simplified. Sheet Hero represents the duration of notes with a
+        musical staff, but timing is simplified. Smart sheet represents the duration of notes with a
         tail instead of beat denominations. Key signatures are also optional in this mode. Practice
         Piano will by default display a song in it’s original key, but you may change the key to any
         that you prefer.
       </p>
       <Sizer height={8} />
       <CaptionedImage
-        src="/images/mode_sheet_hero_screenshot.png"
+        src="/images/mode_smart_sheet_screenshot.png"
         width={1980}
         height={1148}
-        caption="Sheet Hero with note labels"
+        caption="Smart sheet with note labels"
       />
       <Sizer height={24} />
       <p>
         The <span className="italic">Music sheet</span> tab shows the whole song as regular sheet
-        music. While playback is paused, <span className="italic">Smart sheet</span> follows what
-        you play on your keyboard, and goes back when you repeat a passage.
+        music. While playback is paused, it follows what you play on your keyboard, and goes back
+        when you repeat a passage.
       </p>
     </Article>
   )

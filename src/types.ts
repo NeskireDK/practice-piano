@@ -106,7 +106,7 @@ export type SongConfig = {
   }
   visualization: VisualizationMode
   musicSheetZoom?: number
-  smartSheet?: boolean
+  followPlaying?: boolean
   noteLabels: NOTE_LABELS
   coloredNotes: boolean
   skipMissedNotes: boolean

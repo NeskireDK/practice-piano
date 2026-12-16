@@ -398,7 +398,9 @@ export default function PlaySongPage() {
     <>
       <title>Playing</title>
       <div
-        className={clsx('fixed grid h-screen w-screen grid-rows-[auto_1fr_auto] outline-none')}
+        className={clsx(
+          'fixed grid h-screen w-screen grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr_auto] outline-none',
+        )}
         {...midiState.getListenerProps()}
         autoFocus
       >

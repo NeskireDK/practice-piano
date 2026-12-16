@@ -115,7 +115,7 @@ export function getDefaultSongSettings(song?: Song): SongConfig {
   return songConfig
 }
 
-const VIEWS_BEFORE_RENAME: Record<string, VisualizationMode> = { score: 'music-sheet' }
+const VIEWS: VisualizationMode[] = ['music-sheet', 'sheet', 'falling-notes']
 
 export function getSongSettings(file: string, song: Song): SongConfig {
   let persisted = getPersistedSongSettings(file)
@@ -124,7 +124,9 @@ export function getSongSettings(file: string, song: Song): SongConfig {
     return {
       ...defaults,
       ...persisted,
-      visualization: VIEWS_BEFORE_RENAME[persisted.visualization] ?? persisted.visualization,
+      visualization: VIEWS.includes(persisted.visualization)
+        ? persisted.visualization
+        : defaults.visualization,
       countdownEnabled: persisted.countdownEnabled ?? defaults.countdownEnabled,
       loop: {
         ...defaults.loop,

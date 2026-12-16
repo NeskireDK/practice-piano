@@ -1,8 +1,8 @@
 import { Select, Tooltip } from '@/components'
 import { SelectItem } from '@/components/Select'
 import { PickInstrument } from '@/features/controls'
+import { allowedWrongKeysAtom } from '@/features/follow-playing'
 import { Player, usePlayer } from '@/features/player'
-import { allowedWrongKeysAtom } from '@/features/smart-sheet'
 import { HAND_COLORS } from '@/features/SongVisualization/handColors'
 import { getDefaultSongSettings } from '@/features/SongVisualization/utils'
 import { InstrumentName } from '@/features/synth'
@@ -65,7 +65,7 @@ const miniPlayer = new Player(getDefaultStore())
 export default function SettingsPanel(props: SidebarProps) {
   const { left, right, visualization, waiting, noteLabels, coloredNotes, keySignature, transpose } =
     props.config
-  const { smartSheet = true, musicSheetZoom = 1 } = props.config
+  const { followPlaying = true, musicSheetZoom = 1 } = props.config
   const { onClose, onLoopToggled, isLooping } = props
   const [allowedWrongKeys, setAllowedWrongKeys] = useAtom(allowedWrongKeysAtom)
   const player = usePlayer()
@@ -439,7 +439,7 @@ export default function SettingsPanel(props: SidebarProps) {
               onSelectionChange={(key) => handleVisualization(key as VisualizationMode)}
               items={[
                 { id: 'music-sheet', name: 'Music sheet' },
-                { id: 'sheet', name: 'Sheet hero' },
+                { id: 'sheet', name: 'Smart sheet' },
                 { id: 'falling-notes', name: 'Piano roll' },
               ]}
             >
@@ -450,14 +450,19 @@ export default function SettingsPanel(props: SidebarProps) {
             <div className="ml-2 flex flex-col gap-3 border-l border-[#2b2a33] pl-9">
               {visualization === 'music-sheet' && (
                 <>
-                  <SettingRow title="Smart sheet" subtitle="Follows your playing while paused">
+                  <SettingRow title="Follow my playing" subtitle="Moves the page while paused">
                     <SidebarSwitch
-                      isSelected={smartSheet}
-                      onChange={(smartSheet) => props.onChange({ ...props.config, smartSheet })}
+                      isSelected={followPlaying}
+                      onChange={(followPlaying) =>
+                        props.onChange({ ...props.config, followPlaying })
+                      }
                     />
                   </SettingRow>
-                  {smartSheet && (
-                    <SettingRow title="Wrong keys allowed" subtitle="Smart sheet, for all songs">
+                  {followPlaying && (
+                    <SettingRow
+                      title="Wrong keys allowed"
+                      subtitle="While following, for all songs"
+                    >
                       <Select
                         aria-label="Wrong keys allowed"
                         className="w-20"
@@ -508,22 +513,24 @@ export default function SettingsPanel(props: SidebarProps) {
               </SettingRow>
             </div>
           )}
-          <SettingRow icon={<Type className="h-4 w-4" />} title="Note labels">
-            <Select
-              aria-label="Note labels"
-              className="w-32"
-              size="md"
-              selectedKey={noteLabels}
-              onSelectionChange={(key) => handleNoteLabels(key as NOTE_LABELS)}
-              items={[
-                { id: 'none', name: 'None' },
-                { id: 'alphabetical', name: 'Alphabetical' },
-                { id: 'fixed-do', name: 'Fixed Do' },
-              ]}
-            >
-              {(item) => <SelectItem>{item.name}</SelectItem>}
-            </Select>
-          </SettingRow>
+          {visualization !== 'music-sheet' && (
+            <SettingRow icon={<Type className="h-4 w-4" />} title="Note labels">
+              <Select
+                aria-label="Note labels"
+                className="w-32"
+                size="md"
+                selectedKey={noteLabels}
+                onSelectionChange={(key) => handleNoteLabels(key as NOTE_LABELS)}
+                items={[
+                  { id: 'none', name: 'None' },
+                  { id: 'alphabetical', name: 'Alphabetical' },
+                  { id: 'fixed-do', name: 'Fixed Do' },
+                ]}
+              >
+                {(item) => <SelectItem>{item.name}</SelectItem>}
+              </Select>
+            </SettingRow>
+          )}
         </Section>
 
         <Section

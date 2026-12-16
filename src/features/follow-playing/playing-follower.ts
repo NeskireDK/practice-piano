@@ -146,7 +146,7 @@ function align(presses: KeyPress[], chords: Chord[]): Alignment | undefined {
 }
 
 /** Works out where in a song someone is playing from the keys they press. */
-export class SmartSheet {
+export class PlayingFollower {
   private readonly parts: Chord[][]
   private presses: KeyPress[] = []
   private position = 0

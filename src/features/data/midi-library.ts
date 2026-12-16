@@ -62,6 +62,15 @@ async function fetchListing(fetchUrl: Fetch, folder: string): Promise<ListingEnt
   return (await response.json()) ?? []
 }
 
+async function readSubfolder(fetchUrl: Fetch, folder: string) {
+  try {
+    return await fetchListing(fetchUrl, folder)
+  } catch (error) {
+    console.error(`Skipping unreadable library folder ${folder}:`, error)
+    return undefined
+  }
+}
+
 interface LibraryFile {
   id: string
   lastModified: number
@@ -79,7 +88,7 @@ async function collectFiles(
         return [{ id: folder + entry.name, lastModified: Date.parse(entry.mod_time) }]
       }
       const subfolder = `${folder}${entry.name.replace(/\/$/, '')}/`
-      const listing = depthLeft > 0 ? await fetchListing(fetchUrl, subfolder) : undefined
+      const listing = depthLeft > 0 ? await readSubfolder(fetchUrl, subfolder) : undefined
       return collectFiles(fetchUrl, subfolder, listing ?? [], depthLeft - 1)
     }),
   )

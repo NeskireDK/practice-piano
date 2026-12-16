@@ -223,6 +223,9 @@ function assignVoices(chordsByStart: VoiceEntry[][]): [VoiceEntry[], VoiceEntry[
 
 /** Turn played notes into written rhythm: on the beat grid, in one or two voices. */
 export function buildStaffRhythm(notes: TimedNote[], measures: SheetMeasure[]): StaffRhythm {
+  if (measures.length === 0) {
+    return { voices: [[], []], tripletCells: new Set() }
+  }
   const sorted = [...notes].sort((a, b) => a.start - b.start)
   const cells = buildCells(sorted, measures)
   const findCell = createCellFinder(cells)
