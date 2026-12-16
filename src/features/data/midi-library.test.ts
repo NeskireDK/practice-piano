@@ -53,6 +53,16 @@ describe('MIDI library', () => {
     ])
   })
 
+  test('keeps the other songs when a subfolder cannot be read', async () => {
+    const server = serverWith({
+      '/library/': [folder('private'), file('good.mid')],
+      '/library/private/': new Response('', { status: 403 }),
+      '/library/good.mid': new Response('midi'),
+    })
+    const songs = await fetchMidiLibrary(server, oneMinute)
+    expect(songs?.map((song) => song.id)).toEqual(['good.mid'])
+  })
+
   test('skips a song that cannot be read', async () => {
     const server = serverWith({
       '/library/': [file('good.mid'), file('gone.mid')],

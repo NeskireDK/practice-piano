@@ -21,7 +21,7 @@ check_library() {
 
 write_settings() {
   local name
-  for name in PORT APP_ROOT TRAEFIK_ADDR MIDI_LIBRARY_DIR; do
+  for name in "$@"; do
     [[ -n "${!name+set}" ]] || continue
     [[ ! "${!name}" =~ [\"\\\$\{\}] ]] || reject "$name contains a character that is not supported"
     printf '%s="%s"\n' "$name" "${!name}"
@@ -29,7 +29,9 @@ write_settings() {
 }
 
 [[ -z "${MIDI_LIBRARY_DIR+set}" ]] || check_library
-settings="$(write_settings)"
+settings="$(write_settings PORT APP_ROOT TRAEFIK_ADDR MIDI_LIBRARY_DIR)"
+firewall_settings="$(write_settings PORT TRAEFIK_ADDR)"
+firewall_env=/etc/practice-piano-firewall.env
 caddy_bin="$(command -v caddy)" || { echo "caddy is not installed" >&2; exit 1; }
 user_units="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 
@@ -37,6 +39,8 @@ mkdir -p "$config_dir"
 printf '%s\n' "$settings" > "$config_dir/env"
 cp "$ops/Caddyfile" "$config_dir/Caddyfile"
 
+sudo install -m 0644 /dev/null "$firewall_env"
+printf '%s\n' "$firewall_settings" | sudo tee "$firewall_env" >/dev/null
 sudo install -m 0755 "$ops/firewall.sh" /usr/local/sbin/practice-piano-firewall.sh
 sudo tee /etc/systemd/system/practice-piano-firewall.service >/dev/null <<UNIT
 [Unit]
@@ -46,7 +50,7 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-EnvironmentFile=$config_dir/env
+EnvironmentFile=$firewall_env
 ExecStart=/usr/local/sbin/practice-piano-firewall.sh
 RemainAfterExit=yes
 

@@ -4,7 +4,7 @@ import { useRAFLoop, useSize } from '@/hooks'
 import type { HandSettings, Song, SongConfig } from '@/types'
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
 import { MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useSmartSheet } from '../smart-sheet'
+import { useFollowPlaying } from '../follow-playing'
 import {
   DrawnNote,
   findMeasure,
@@ -24,11 +24,13 @@ const NARROW_SCREEN = 640
 const SIDE_PADDING = 16
 const SCROLL_MARGIN = 48
 const PLAYHEAD_WIDTH = 14
+const RESIZE_SETTLE_MS = 200
 const STAFF_COLORS = [HAND_COLORS.right.black, HAND_COLORS.left.black]
 
 async function createSheetDisplay(container: HTMLElement): Promise<OpenSheetMusicDisplay> {
   const { OpenSheetMusicDisplay } = await import('opensheetmusicdisplay')
   return new OpenSheetMusicDisplay(container, {
+    autoGenerateMultipleRestMeasuresFromRestMeasures: false,
     autoResize: false,
     backend: 'svg',
     disableCursor: true,
@@ -57,14 +59,16 @@ export default function MusicSheetView({ song, config, hands }: MusicSheetViewPr
   const playheadRef = useRef<HTMLDivElement>(null)
   const layoutRef = useRef<MusicSheetLayout>(null)
   const soundingRef = useRef<Set<DrawnNote>>(new Set())
+  const drawnWidthRef = useRef<number>(undefined)
   const lastSystemRef = useRef<number>(undefined)
   const [status, setStatus] = useState<Status>('drawing')
 
   const handsKey = JSON.stringify(hands)
   const stableHands = useMemo<HandSettings>(() => JSON.parse(handsKey), [handsKey])
-  const { keySignature, transpose, musicSheetZoom = 1, smartSheet = true } = config
+  const { keySignature, transpose, musicSheetZoom = 1, followPlaying = true } = config
   const zoom = musicSheetZoom * (width < NARROW_SCREEN ? 0.7 : 1)
   const sheetWidth = Math.floor(width)
+  const isEmpty = song.notes.length === 0
 
   const musicSheet = useMemo(
     () => songToMusicSheet(song, { hands: stableHands, transpose, keySignature }),
@@ -72,17 +76,17 @@ export default function MusicSheetView({ song, config, hands }: MusicSheetViewPr
   )
   const musicXml = useMemo(() => musicSheetToXml(musicSheet), [musicSheet])
 
-  useSmartSheet({ player, song, hands: stableHands, transpose, isEnabled: smartSheet })
+  useFollowPlaying({ player, song, hands: stableHands, transpose, isEnabled: followPlaying })
 
   useEffect(() => {
     const sheet = sheetRef.current
-    if (!sheet || sheetWidth === 0 || musicSheet.measures.length === 0) {
+    if (!sheet || sheetWidth === 0 || isEmpty) {
       return
     }
     let isCancelled = false
-    setStatus('drawing')
 
     const draw = async () => {
+      setStatus('drawing')
       const container = document.createElement('div')
       container.style.width = `${sheetWidth - 2 * SIDE_PADDING}px`
       container.style.visibility = 'hidden'
@@ -92,6 +96,7 @@ export default function MusicSheetView({ song, config, hands }: MusicSheetViewPr
       if (isCancelled) {
         return
       }
+      drawnWidthRef.current = sheetWidth
       display.Zoom = zoom
       display.render()
       layoutRef.current = readMusicSheetLayout(display, musicSheet)
@@ -100,18 +105,22 @@ export default function MusicSheetView({ song, config, hands }: MusicSheetViewPr
       setStatus('ready')
     }
 
-    draw().catch((error) => {
-      console.error('Could not draw the sheet music', error)
-      if (!isCancelled) {
-        setStatus('failed')
-      }
-    })
+    const drawOrReport = () =>
+      draw().catch((error) => {
+        console.error('Could not draw the sheet music', error)
+        if (!isCancelled) {
+          setStatus('failed')
+        }
+      })
+    const isResizing = drawnWidthRef.current !== undefined && drawnWidthRef.current !== sheetWidth
+    const scheduledDraw = setTimeout(drawOrReport, isResizing ? RESIZE_SETTLE_MS : 0)
     return () => {
       isCancelled = true
+      clearTimeout(scheduledDraw)
       layoutRef.current = null
       soundingRef.current.clear()
     }
-  }, [musicXml, musicSheet, sheetWidth, zoom])
+  }, [musicXml, musicSheet, sheetWidth, zoom, isEmpty])
 
   const keepInView = useCallback((systemIndex: number) => {
     const scroller = scrollerRef.current
@@ -177,9 +186,11 @@ export default function MusicSheetView({ song, config, hands }: MusicSheetViewPr
     }
   }
 
-  const isEmpty = musicSheet.measures.length === 0
   return (
-    <div ref={scrollerRef} className="absolute inset-0 overflow-x-hidden overflow-y-auto bg-white">
+    <div
+      ref={scrollerRef}
+      className="absolute inset-0 overflow-x-hidden overflow-y-auto bg-white [scrollbar-gutter:stable]"
+    >
       <div ref={measureRef} className="relative min-h-full cursor-pointer" onClick={handleClick}>
         <div
           ref={playheadRef}
@@ -190,11 +201,11 @@ export default function MusicSheetView({ song, config, hands }: MusicSheetViewPr
         <div ref={sheetRef} style={{ padding: `0 ${SIDE_PADDING}px` }} />
       </div>
       {(isEmpty || status !== 'ready') && (
-        <p className="absolute inset-x-0 top-1/3 text-center text-sm text-gray-500">
+        <p role="status" className="absolute inset-x-0 top-1/3 text-center text-sm text-gray-500">
           {isEmpty
             ? 'This song has no notes to show.'
             : status === 'failed'
-              ? 'The sheet music could not be drawn. Try Sheet hero or Piano roll instead.'
+              ? 'The sheet music could not be drawn. Try Smart sheet or Piano roll instead.'
               : 'Drawing the sheet music…'}
         </p>
       )}

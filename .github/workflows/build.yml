@@ -5,7 +5,13 @@ on:
     branches: [main]
   push:
     branches: [main]
-    paths-ignore: ['**.md', 'ops/**']
+    paths-ignore:
+      - '**.md'
+      - ops/.env.example
+      - ops/Caddyfile
+      - ops/deploy.sh
+      - ops/firewall.sh
+      - ops/install.sh
 
 permissions:
   contents: read

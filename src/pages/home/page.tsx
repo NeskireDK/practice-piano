@@ -85,7 +85,7 @@ export default function Home() {
               >
                 <h3 className="text-base font-semibold text-gray-900">Multiple Modes</h3>
                 <p className="mt-2 text-sm text-gray-600">
-                  Falling Notes or Sheet Hero. Switch views to match how you learn.
+                  Falling Notes or Smart sheet. Switch views to match how you learn.
                 </p>
               </div>
             </div>

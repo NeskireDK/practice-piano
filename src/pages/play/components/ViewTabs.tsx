@@ -1,16 +1,22 @@
 import type { VisualizationMode } from '@/types'
 import clsx from 'clsx'
-import { ToggleButton, ToggleButtonGroup } from 'react-aria-components'
+import { PressEvent, ToggleButton, ToggleButtonGroup } from 'react-aria-components'
 
 const VIEWS: { id: VisualizationMode; name: string }[] = [
   { id: 'music-sheet', name: 'Music sheet' },
-  { id: 'sheet', name: 'Sheet hero' },
+  { id: 'sheet', name: 'Smart sheet' },
   { id: 'falling-notes', name: 'Piano roll' },
 ]
 
 type ViewTabsProps = {
   selected: VisualizationMode
   onSelect: (view: VisualizationMode) => void
+}
+
+function returnShortcutsToPage({ pointerType, target }: PressEvent) {
+  if (pointerType !== 'keyboard' && target instanceof HTMLElement) {
+    target.blur()
+  }
 }
 
 export default function ViewTabs({ selected, onSelect }: ViewTabsProps) {
@@ -27,9 +33,10 @@ export default function ViewTabs({ selected, onSelect }: ViewTabsProps) {
         <ToggleButton
           key={id}
           id={id}
+          onPress={returnShortcutsToPage}
           className={({ isSelected, isFocusVisible }) =>
             clsx(
-              'cursor-pointer rounded-md px-2 py-1.5 text-xs font-semibold whitespace-nowrap outline-none sm:px-4 sm:text-sm',
+              'cursor-pointer rounded-md px-2 py-1 text-xs leading-tight font-semibold outline-none sm:px-4 sm:py-1.5 sm:text-sm sm:whitespace-nowrap',
               isSelected ? 'bg-[#322e3b] text-white' : 'text-gray-400 hover:text-white',
               isFocusVisible && 'ring-2 ring-violet-400',
             )

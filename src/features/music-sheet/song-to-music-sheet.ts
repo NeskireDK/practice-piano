@@ -38,10 +38,16 @@ function findLatest<T extends { time: number }>(events: T[], time: number): T | 
   return events.findLast((event) => event.time <= time + toleranceSeconds)
 }
 
+function getNotesBeforeKnownKey({ notes, keySignatures = [] }: Song) {
+  const firstKnownKey = keySignatures[0]
+  const before = firstKnownKey ? notes.filter((note) => note.time < firstKnownKey.time) : []
+  return before.length > 0 ? before : notes
+}
+
 function buildMeasures(song: Song, { keySignature, transpose }: MusicSheetOptions): KeyedMeasure[] {
-  const inferredKey = inferKeySignature(song.notes.map((note) => note.midiNote))
+  const inferredKey = inferKeySignature(getNotesBeforeKnownKey(song).map((note) => note.midiNote))
   const starts = song.measures.map((measure) => Math.round(secondsToUnits(song, measure.time)))
-  return song.measures.map((measure, i) => {
+  const measures = song.measures.map((measure, i) => {
     const { numerator, denominator } = findLatest(song.timeSignatures ?? [], measure.time) ??
       song.timeSignature ?? { numerator: 4, denominator: 4 }
     const fullLength = Math.round((numerator * 4 * UNITS_PER_QUARTER) / denominator)
@@ -58,6 +64,7 @@ function buildMeasures(song: Song, { keySignature, transpose }: MusicSheetOption
       key: transposeKeySignature(key, transpose),
     }
   })
+  return measures.filter((measure) => measure.length > 0)
 }
 
 /** Notes per hand. A song with only one hand is divided at middle C. */
