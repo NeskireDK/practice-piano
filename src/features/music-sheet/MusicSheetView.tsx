@@ -2,6 +2,7 @@ import { usePlayer } from '@/features/player'
 import { HAND_COLORS } from '@/features/SongVisualization/handColors'
 import { useRAFLoop, useSize } from '@/hooks'
 import type { HandSettings, Song, SongConfig } from '@/types'
+import clsx from 'clsx'
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
 import { MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useFollowPlaying } from '../follow-playing'
@@ -10,20 +11,28 @@ import {
   findMeasure,
   getPlayheadX,
   getPositionAt,
+  getRangeBands,
   getScrollTarget,
   MusicSheetLayout,
   readMusicSheetLayout,
 } from './music-sheet-layout'
 import { musicSheetToXml } from './musicxml'
+import { keepInOrder, toRecordedPosition, toWrittenPosition } from './onsets'
 import { secondsToUnits, songToMusicSheet, unitsToSeconds } from './song-to-music-sheet'
 
-type MusicSheetViewProps = { song: Song; config: SongConfig; hands: HandSettings }
+type MusicSheetViewProps = {
+  song: Song
+  config: SongConfig
+  hands: HandSettings
+  loopRange?: { start: number; end: number }
+}
 type Status = 'drawing' | 'ready' | 'failed'
 
 const NARROW_SCREEN = 640
 const SIDE_PADDING = 16
 const SCROLL_MARGIN = 48
 const PLAYHEAD_WIDTH = 14
+const LOOP_MARGIN = 12
 const RESIZE_SETTLE_MS = 200
 const STAFF_COLORS = [HAND_COLORS.right.black, HAND_COLORS.left.black]
 
@@ -51,7 +60,7 @@ function colorNote(note: DrawnNote, color: string) {
 }
 
 /** The whole song as sheet music, with a marker that moves along and lines that stay in view. */
-export default function MusicSheetView({ song, config, hands }: MusicSheetViewProps) {
+export default function MusicSheetView({ song, config, hands, loopRange }: MusicSheetViewProps) {
   const player = usePlayer()
   const { width, measureRef } = useSize()
   const scrollerRef = useRef<HTMLDivElement>(null)
@@ -61,6 +70,7 @@ export default function MusicSheetView({ song, config, hands }: MusicSheetViewPr
   const soundingRef = useRef<Set<DrawnNote>>(new Set())
   const drawnWidthRef = useRef<number>(undefined)
   const lastSystemRef = useRef<number>(undefined)
+  const [drawnLayout, setDrawnLayout] = useState<MusicSheetLayout>()
   const [status, setStatus] = useState<Status>('drawing')
 
   const handsKey = JSON.stringify(hands)
@@ -74,6 +84,7 @@ export default function MusicSheetView({ song, config, hands }: MusicSheetViewPr
     () => songToMusicSheet(song, { hands: stableHands, transpose, keySignature }),
     [song, stableHands, transpose, keySignature],
   )
+  const orderedOnsets = useMemo(() => keepInOrder(musicSheet.onsets), [musicSheet])
   const musicXml = useMemo(() => musicSheetToXml(musicSheet), [musicSheet])
 
   useFollowPlaying({ player, song, hands: stableHands, transpose, isEnabled: followPlaying })
@@ -88,6 +99,7 @@ export default function MusicSheetView({ song, config, hands }: MusicSheetViewPr
     const draw = async () => {
       setStatus('drawing')
       layoutRef.current = null
+      setDrawnLayout(undefined)
       soundingRef.current.clear()
       const container = document.createElement('div')
       container.style.width = `${sheetWidth - 2 * SIDE_PADDING}px`
@@ -102,6 +114,7 @@ export default function MusicSheetView({ song, config, hands }: MusicSheetViewPr
       display.Zoom = zoom
       display.render()
       layoutRef.current = readMusicSheetLayout(display, musicSheet)
+      setDrawnLayout(layoutRef.current)
       lastSystemRef.current = undefined
       container.style.visibility = 'visible'
       setStatus('ready')
@@ -141,7 +154,7 @@ export default function MusicSheetView({ song, config, hands }: MusicSheetViewPr
     if (!layout || !playhead) {
       return
     }
-    const position = secondsToUnits(song, player.getTime())
+    const position = toWrittenPosition(orderedOnsets, secondsToUnits(song, player.getTime()))
     const measure = findMeasure(layout, position)
     if (!measure) {
       return
@@ -170,7 +183,7 @@ export default function MusicSheetView({ song, config, hands }: MusicSheetViewPr
       lastSystemRef.current = measure.systemIndex
       keepInView(measure.systemIndex)
     }
-  }, [keepInView, player, song])
+  }, [keepInView, orderedOnsets, player, song])
   useRAFLoop(updatePlayhead)
 
   const handleClick = (event: MouseEvent<HTMLDivElement>) => {
@@ -182,9 +195,20 @@ export default function MusicSheetView({ song, config, hands }: MusicSheetViewPr
     const x = event.clientX - bounds.left - SIDE_PADDING
     const position = getPositionAt(layout, x, event.clientY - bounds.top)
     if (position !== undefined) {
-      player.seek(unitsToSeconds(song, position))
+      player.seek(unitsToSeconds(song, toRecordedPosition(musicSheet.onsets, position)))
     }
   }
+
+  const loopBands = useMemo(
+    () =>
+      drawnLayout && loopRange
+        ? getRangeBands(drawnLayout, {
+            start: secondsToUnits(song, loopRange.start),
+            end: secondsToUnits(song, loopRange.end),
+          })
+        : [],
+    [drawnLayout, loopRange, song],
+  )
 
   return (
     <div
@@ -192,6 +216,23 @@ export default function MusicSheetView({ song, config, hands }: MusicSheetViewPr
       className="absolute inset-0 overflow-x-hidden overflow-y-auto bg-white [scrollbar-gutter:stable]"
     >
       <div ref={measureRef} className="relative min-h-full cursor-pointer" onClick={handleClick}>
+        {loopBands.map((band) => (
+          <div
+            key={band.top}
+            data-testid="music-sheet-loop"
+            className={clsx(
+              'pointer-events-none absolute border-violet-500 bg-violet-500/10',
+              band.hasStart && 'border-l-4',
+              band.hasEnd && 'border-r-4',
+            )}
+            style={{
+              top: band.top - LOOP_MARGIN,
+              height: band.bottom - band.top + 2 * LOOP_MARGIN,
+              left: band.left + SIDE_PADDING,
+              width: band.right - band.left,
+            }}
+          />
+        ))}
         <div
           ref={playheadRef}
           data-testid="music-sheet-playhead"

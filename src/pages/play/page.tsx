@@ -441,6 +441,7 @@ export default function PlaySongPage() {
                     song={song}
                     config={songConfig}
                     hands={getHandSettings(songConfig)}
+                    loopRange={selectedRange}
                   />
                 </div>
               </div>

@@ -1,3 +1,5 @@
+import type { Onset } from './onsets'
+
 export const UNITS_PER_QUARTER = 24
 
 export type TimedNote = { midiNote: number; start: number; end: number }
@@ -14,6 +16,7 @@ export type VoiceEntry = { start: number; end: number; midiNotes: number[] }
 export type StaffRhythm = {
   voices: [VoiceEntry[], VoiceEntry[]]
   tripletCells: Set<number>
+  onsets: Onset[]
 }
 
 type Grid = { step: number; isTriplet: boolean; complexity: number }
@@ -224,7 +227,7 @@ function assignVoices(chordsByStart: VoiceEntry[][]): [VoiceEntry[], VoiceEntry[
 /** Turn played notes into written rhythm: on the beat grid, in one or two voices. */
 export function buildStaffRhythm(notes: TimedNote[], measures: SheetMeasure[]): StaffRhythm {
   if (measures.length === 0) {
-    return { voices: [[], []], tripletCells: new Set() }
+    return { voices: [[], []], tripletCells: new Set(), onsets: [] }
   }
   const sorted = [...notes].sort((a, b) => a.start - b.start)
   const cells = buildCells(sorted, measures)
@@ -239,7 +242,7 @@ export function buildStaffRhythm(notes: TimedNote[], measures: SheetMeasure[]): 
       const writtenEnd = start + (note.end - note.start) / playedLengthShare
       const end = Math.min(snapEnd(writtenEnd, findCell(writtenEnd)), sheetEnd)
       const { step } = findCell(start).grid
-      return { ...note, start, end: Math.max(end, start + Math.min(step, 6)) }
+      return { ...note, recorded: note.start, start, end: Math.max(end, start + Math.min(step, 6)) }
     })
     .filter((note) => note.start < sheetEnd)
 
@@ -258,5 +261,6 @@ export function buildStaffRhythm(notes: TimedNote[], measures: SheetMeasure[]): 
   return {
     voices: assignVoices(chordsByStart),
     tripletCells: new Set(cells.filter((cell) => cell.grid.isTriplet).map((cell) => cell.start)),
+    onsets: snapped.map((note) => ({ written: note.start, recorded: note.recorded })),
   }
 }

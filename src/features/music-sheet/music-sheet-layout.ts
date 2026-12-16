@@ -19,10 +19,17 @@ export type DrawnMeasure = {
   notes: DrawnNote[]
 }
 export type DrawnSystem = { top: number; bottom: number }
+export type RangeBand = DrawnSystem & {
+  left: number
+  right: number
+  hasStart: boolean
+  hasEnd: boolean
+}
 export type MusicSheetLayout = { measures: DrawnMeasure[]; systems: DrawnSystem[] }
 
 const PIXELS_PER_STAFF_SPACE = 10
 const STAFF_HEIGHT = 4
+const BAR_LINE_TOLERANCE = 1
 const UNITS_PER_WHOLE_NOTE = UNITS_PER_QUARTER * 4
 
 type VexFlowNote = GraphicalNote & { getNoteheadSVGs(): HTMLElement[] }
@@ -113,6 +120,37 @@ export function getPlayheadX(measure: DrawnMeasure, position: number): number {
   }
   const progress = (position - previous.position) / (next.position - previous.position)
   return previous.x + progress * (next.x - previous.x)
+}
+
+/** The parts of the page covered by a stretch of the song, one band per line of music. */
+export function getRangeBands(
+  layout: MusicSheetLayout,
+  range: { start: number; end: number },
+): RangeBand[] {
+  return layout.systems.flatMap((system, systemIndex) => {
+    const covered = layout.measures.filter(
+      (measure) =>
+        measure.systemIndex === systemIndex &&
+        measure.end - BAR_LINE_TOLERANCE > range.start &&
+        measure.start + BAR_LINE_TOLERANCE < range.end,
+    )
+    const first = covered[0]
+    const last = covered.at(-1)
+    if (!first || !last) {
+      return []
+    }
+    const startsAtBarLine = range.start <= first.start + BAR_LINE_TOLERANCE
+    const endsAtBarLine = range.end >= last.end - BAR_LINE_TOLERANCE
+    return [
+      {
+        ...system,
+        left: startsAtBarLine ? first.left : getPlayheadX(first, range.start),
+        right: endsAtBarLine ? last.right : getPlayheadX(last, range.end),
+        hasStart: range.start >= first.start - BAR_LINE_TOLERANCE,
+        hasEnd: range.end <= last.end + BAR_LINE_TOLERANCE,
+      },
+    ]
+  })
 }
 
 /** The moment in the song drawn closest to a point on the page. */
