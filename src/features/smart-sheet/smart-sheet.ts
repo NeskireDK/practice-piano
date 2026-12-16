@@ -1,16 +1,17 @@
-import type { TimedNote } from './rhythm'
+import type { TimedNote } from '../music-sheet/rhythm'
 
 type Chord = { position: number; midiNotes: Set<number> }
 type KeyPress = { midiNote: number; positionBefore: number }
 type Alignment = {
   position: number
-  score: number
-  hits: number
-  pressesSinceJump: number
+  fit: number
+  wrongKeys: number
+  judgedPresses: number
+  hasJumped: boolean
 }
 
 const WINDOWS = [20, 10]
-const REQUIRED_ACCURACY = 0.8
+export const DEFAULT_ALLOWED_WRONG_KEYS = 0.08
 const MIN_PRESSES_AFTER_JUMP = 6
 const JUMP_COST = 3
 const FAR_JUMP_COST = 1
@@ -58,7 +59,7 @@ function align(presses: KeyPress[], chords: Chord[]): Alignment | undefined {
     0,
     chords.findLastIndex((chord) => chord.position <= origin + SAME_CHORD_TOLERANCE),
   )
-  let scores = Float64Array.from(chords, (chord, i) =>
+  let fits = Float64Array.from(chords, (chord, i) =>
     i === originIndex ? 0 : -getJumpCost(origin, chord.position),
   )
   let hits = new Uint8Array(chords.length)
@@ -82,82 +83,88 @@ function align(presses: KeyPress[], chords: Chord[]): Alignment | undefined {
   }
 
   presses.forEach(({ midiNote }, pressIndex) => {
-    const bestBefore = indexOfMax(scores)
-    const nextScores = new Float64Array(chords.length)
+    const bestBefore = indexOfMax(fits)
+    const nextFits = new Float64Array(chords.length)
     const nextHits = new Uint8Array(chords.length)
     const nextJumpedAt = new Int8Array(chords.length)
     const nextArrivedAt = new Int8Array(chords.length)
 
     for (let i = 0; i < chords.length; i++) {
       let from = i
-      let score = scores[i] - WRONG_NOTE_COST
+      let fit = fits[i] - WRONG_NOTE_COST
       let isHit = false
       let isJump = false
       if (chords[i].midiNotes.has(midiNote)) {
         const furthestBack = Math.max(0, i - 1 - MAX_SKIPPED_CHORDS)
         if (!isPressedSince(midiNote, arrivedAt[i], pressIndex)) {
-          score = scores[i] + 1
+          fit = fits[i] + 1
           isHit = true
         }
         for (let candidate = i - 1; candidate >= furthestBack; candidate--) {
           const skipped = i - 1 - candidate
-          const candidateScore =
-            scores[candidate] +
+          const candidateFit =
+            fits[candidate] +
             1 -
             skipped * SKIPPED_CHORD_COST -
             getUnplayedCost(candidate, pressIndex)
-          if (candidateScore > score) {
+          if (candidateFit > fit) {
             from = candidate
-            score = candidateScore
+            fit = candidateFit
             isHit = true
           }
         }
-        const jumpScore =
-          scores[bestBefore] + 1 - getJumpCost(chords[bestBefore].position, chords[i].position)
-        if (jumpScore > score) {
+        const jumpFit =
+          fits[bestBefore] + 1 - getJumpCost(chords[bestBefore].position, chords[i].position)
+        if (jumpFit > fit) {
           from = bestBefore
-          score = jumpScore
+          fit = jumpFit
           isHit = true
           isJump = true
         }
       }
-      nextScores[i] = score
-      nextHits[i] = hits[from] + (isHit ? 1 : 0)
+      nextFits[i] = fit
+      nextHits[i] = (isJump ? 0 : hits[from]) + (isHit ? 1 : 0)
       nextJumpedAt[i] = isJump ? pressIndex : jumpedAt[from]
       nextArrivedAt[i] = from === i && !isJump ? arrivedAt[i] : pressIndex
     }
-    scores = nextScores
+    fits = nextFits
     hits = nextHits
     jumpedAt = nextJumpedAt
     arrivedAt = nextArrivedAt
   })
 
-  const best = indexOfMax(scores)
+  const best = indexOfMax(fits)
+  const hasJumped = jumpedAt[best] !== -1
+  const judgedPresses = presses.length - Math.max(0, jumpedAt[best])
   return {
     position: chords[best].position,
-    score: scores[best],
-    hits: hits[best],
-    pressesSinceJump: jumpedAt[best] === -1 ? Infinity : presses.length - jumpedAt[best],
+    fit: fits[best],
+    wrongKeys: judgedPresses - hits[best],
+    judgedPresses,
+    hasJumped,
   }
 }
 
-/** Works out where in a score someone is playing from the keys they press. */
-export class ScoreFollower {
+/** Works out where in a song someone is playing from the keys they press. */
+export class SmartSheet {
   private readonly parts: Chord[][]
   private presses: KeyPress[] = []
   private position = 0
 
-  constructor({ left, right }: { left: TimedNote[]; right: TimedNote[] }) {
+  constructor(
+    { left, right }: { left: TimedNote[]; right: TimedNote[] },
+    private readonly allowedWrongKeys = DEFAULT_ALLOWED_WRONG_KEYS,
+  ) {
     this.parts = [[...left, ...right], right, left].map(groupIntoChords)
   }
 
-  /** Start over from a known position, for example after a click in the score. */
+  /** Start over from a known position, for example after a click in the sheet. */
   moveTo(position: number) {
     this.position = position
     this.presses = []
   }
 
-  /** Take in one key press and return the position in the score, unchanged when unsure. */
+  /** Take in one key press and return the position in the song, unchanged when unsure. */
   press(midiNote: number): number {
     this.presses.push({ midiNote, positionBefore: this.position })
     this.presses = this.presses.slice(-WINDOWS[0])
@@ -178,9 +185,13 @@ export class ScoreFollower {
     if (alignments.length === 0) {
       return undefined
     }
-    const best = alignments.reduce((a, b) => (b.score > a.score ? b : a))
-    const isAccurate = best.hits / presses.length >= REQUIRED_ACCURACY
-    const isSettled = best.pressesSinceJump >= MIN_PRESSES_AFTER_JUMP
+    const best = alignments.reduce((a, b) => (b.fit > a.fit ? b : a))
+    const allowedByJump = best.hasJumped
+      ? Math.floor(best.judgedPresses / MIN_PRESSES_AFTER_JUMP)
+      : Infinity
+    const allowedBySetting = Math.ceil(this.allowedWrongKeys * best.judgedPresses)
+    const isAccurate = best.wrongKeys <= Math.min(allowedBySetting, allowedByJump)
+    const isSettled = !best.hasJumped || best.judgedPresses >= MIN_PRESSES_AFTER_JUMP
     return isAccurate && isSettled ? best.position : undefined
   }
 }

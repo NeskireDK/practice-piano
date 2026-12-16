@@ -1,6 +1,15 @@
 import { getPersistedSongSettings, setPersistedSongSettings } from '@/features/persist'
 import { gmInstruments, InstrumentName } from '@/features/synth'
-import { Hand, Song, SongConfig, SongMeasure, SongNote, Track, TrackSetting } from '@/types'
+import {
+  Hand,
+  Song,
+  SongConfig,
+  SongMeasure,
+  SongNote,
+  Track,
+  TrackSetting,
+  VisualizationMode,
+} from '@/types'
 import { clamp, mapValues } from '@/utils'
 import { parserInferHands } from '../parsers'
 import { isBlack, transposeMidi } from '../theory'
@@ -106,6 +115,8 @@ export function getDefaultSongSettings(song?: Song): SongConfig {
   return songConfig
 }
 
+const VIEWS_BEFORE_RENAME: Record<string, VisualizationMode> = { score: 'music-sheet' }
+
 export function getSongSettings(file: string, song: Song): SongConfig {
   let persisted = getPersistedSongSettings(file)
   const defaults = getDefaultSongSettings(song)
@@ -113,6 +124,7 @@ export function getSongSettings(file: string, song: Song): SongConfig {
     return {
       ...defaults,
       ...persisted,
+      visualization: VIEWS_BEFORE_RENAME[persisted.visualization] ?? persisted.visualization,
       countdownEnabled: persisted.countdownEnabled ?? defaults.countdownEnabled,
       loop: {
         ...defaults.loop,

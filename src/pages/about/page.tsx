@@ -103,9 +103,9 @@ function WhatSection() {
       />
       <Sizer height={24} />
       <p>
-        The <span className="italic">Score</span> tab shows the whole song as regular sheet music.
-        While playback is paused, the page follows what you play on your keyboard, and goes back
-        when you repeat a passage.
+        The <span className="italic">Music sheet</span> tab shows the whole song as regular sheet
+        music. While playback is paused, <span className="italic">Smart sheet</span> follows what
+        you play on your keyboard, and goes back when you repeat a passage.
       </p>
     </Article>
   )

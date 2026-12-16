@@ -2,7 +2,7 @@ export const UNITS_PER_QUARTER = 24
 
 export type TimedNote = { midiNote: number; start: number; end: number }
 
-export type ScoreMeasure = {
+export type SheetMeasure = {
   start: number
   length: number
   numerator: number
@@ -34,17 +34,17 @@ const LONGEST_FILLED_GAP = 12
 const LEGATO_OVERLAP_SHARE = 0.2
 const PLAYED_LENGTH_SHARES = [1, 0.95]
 
-export function isCompoundMeter({ numerator, denominator }: ScoreMeasure) {
+export function isCompoundMeter({ numerator, denominator }: SheetMeasure) {
   return denominator >= 8 && numerator % 3 === 0
 }
 
 /** Length of one felt beat: a dotted quarter in 6/8, otherwise a quarter. */
-export function getBeatLength(measure: ScoreMeasure) {
+export function getBeatLength(measure: SheetMeasure) {
   const pulse = (UNITS_PER_QUARTER * 4) / measure.denominator
   return isCompoundMeter(measure) ? pulse * 3 : UNITS_PER_QUARTER
 }
 
-export function getCellLength(measure: ScoreMeasure) {
+export function getCellLength(measure: SheetMeasure) {
   return measure.denominator >= 8 ? UNITS_PER_QUARTER / 2 : UNITS_PER_QUARTER
 }
 
@@ -72,7 +72,7 @@ function chooseGrid(offsets: number[], cellLength: number): Grid {
   )
 }
 
-function buildCells(notes: TimedNote[], measures: ScoreMeasure[]): Cell[] {
+function buildCells(notes: TimedNote[], measures: SheetMeasure[]): Cell[] {
   const cells: Cell[] = []
   let noteIndex = 0
   for (const measure of measures) {
@@ -133,7 +133,7 @@ function snapEnd(position: number, cell: Cell) {
   return Math.min(cell.start + roundTo(position - cell.start, step), cell.start + cell.length)
 }
 
-function getBeatEnd(position: number, measures: ScoreMeasure[]) {
+function getBeatEnd(position: number, measures: SheetMeasure[]) {
   const measure = measures.findLast(({ start }) => start <= position) ?? measures[0]
   const beatLength = getBeatLength(measure)
   const beats = Math.ceil((position - measure.start) / beatLength)
@@ -222,32 +222,32 @@ function assignVoices(chordsByStart: VoiceEntry[][]): [VoiceEntry[], VoiceEntry[
 }
 
 /** Turn played notes into written rhythm: on the beat grid, in one or two voices. */
-export function buildStaffRhythm(notes: TimedNote[], measures: ScoreMeasure[]): StaffRhythm {
+export function buildStaffRhythm(notes: TimedNote[], measures: SheetMeasure[]): StaffRhythm {
   const sorted = [...notes].sort((a, b) => a.start - b.start)
   const cells = buildCells(sorted, measures)
   const findCell = createCellFinder(cells)
   const playedLengthShare = detectPlayedLengthShare(sorted)
   const lastMeasure = measures[measures.length - 1]
-  const scoreEnd = lastMeasure.start + lastMeasure.length
+  const sheetEnd = lastMeasure.start + lastMeasure.length
 
   const snapped = sorted
     .map((note) => {
       const start = snapStart(note.start, findCell(note.start))
       const writtenEnd = start + (note.end - note.start) / playedLengthShare
-      const end = Math.min(snapEnd(writtenEnd, findCell(writtenEnd)), scoreEnd)
+      const end = Math.min(snapEnd(writtenEnd, findCell(writtenEnd)), sheetEnd)
       const { step } = findCell(start).grid
       return { ...note, start, end: Math.max(end, start + Math.min(step, 6)) }
     })
-    .filter((note) => note.start < scoreEnd)
+    .filter((note) => note.start < sheetEnd)
 
   const notesByStart = [...groupBy(snapped, (note) => note.start).entries()].sort(
     ([a], [b]) => a - b,
   )
   const chordsByStart = notesByStart.map(([start, group], i) => {
-    const nextStart = notesByStart[i + 1]?.[0] ?? scoreEnd
+    const nextStart = notesByStart[i + 1]?.[0] ?? sheetEnd
     const tidied = group.map((note) => ({
       ...note,
-      end: Math.min(scoreEnd, tidyEnd(start, note.end, nextStart, getBeatEnd(note.end, measures))),
+      end: Math.min(sheetEnd, tidyEnd(start, note.end, nextStart, getBeatEnd(note.end, measures))),
     }))
     return splitIntoChords(tidied)
   })

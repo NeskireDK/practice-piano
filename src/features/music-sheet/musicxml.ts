@@ -7,7 +7,7 @@ import {
   UNITS_PER_QUARTER,
   VoiceEntry,
 } from './rhythm'
-import type { Clef, KeyedMeasure, Score, Staff } from './song-to-score'
+import type { Clef, KeyedMeasure, MusicSheet, Staff } from './song-to-music-sheet'
 
 type Stem = 'up' | 'down' | undefined
 type BeamState = 'begin' | 'continue' | 'end'
@@ -203,9 +203,9 @@ function staffToXml(staff: Staff, staffIndex: number, measure: KeyedMeasure): st
     .join(`<backup><duration>${measure.length}</duration></backup>`)
 }
 
-function attributesToXml(score: Score, index: number): string {
-  const measure = score.measures[index]
-  const previous = score.measures[index - 1]
+function attributesToXml(musicSheet: MusicSheet, index: number): string {
+  const measure = musicSheet.measures[index]
+  const previous = musicSheet.measures[index - 1]
   const keyXml =
     measure.key === previous?.key ? '' : `<key><fifths>${getFifths(measure.key)}</fifths></key>`
   const isSameTime =
@@ -213,7 +213,7 @@ function attributesToXml(score: Score, index: number): string {
   const timeXml = isSameTime
     ? ''
     : `<time><beats>${measure.numerator}</beats><beat-type>${measure.denominator}</beat-type></time>`
-  const clefXml = score.staves
+  const clefXml = musicSheet.staves
     .map(({ clefs }, i) =>
       clefs[index] === clefs[index - 1]
         ? ''
@@ -231,12 +231,12 @@ function attributesToXml(score: Score, index: number): string {
   return content && `<attributes>${content}</attributes>`
 }
 
-function tempoToXml(score: Score): string {
-  if (!score.quarterBpm) {
+function tempoToXml(musicSheet: MusicSheet): string {
+  if (!musicSheet.quarterBpm) {
     return ''
   }
-  const isCompound = isCompoundMeter(score.measures[0])
-  const beatsPerMinute = Math.round(score.quarterBpm / (isCompound ? 1.5 : 1))
+  const isCompound = isCompoundMeter(musicSheet.measures[0])
+  const beatsPerMinute = Math.round(musicSheet.quarterBpm / (isCompound ? 1.5 : 1))
   return `<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit>${isCompound ? '<beat-unit-dot/>' : ''}<per-minute>${beatsPerMinute}</per-minute></metronome></direction-type><staff>1</staff></direction>`
 }
 
@@ -244,15 +244,15 @@ function isShortened({ length, numerator, denominator }: KeyedMeasure) {
   return length < (numerator * 4 * UNITS_PER_QUARTER) / denominator
 }
 
-/** Write a score as MusicXML, the format sheet music programs read. */
-export function scoreToMusicXml(score: Score): string {
-  const measuresXml = score.measures
+/** Write a music sheet as MusicXML, the format sheet music programs read. */
+export function musicSheetToXml(musicSheet: MusicSheet): string {
+  const measuresXml = musicSheet.measures
     .map((measure, i) => {
       const implicit = isShortened(measure) ? ' implicit="yes"' : ''
-      const staves = score.staves
+      const staves = musicSheet.staves
         .map((staff, staffIndex) => staffToXml(staff, staffIndex, measure))
         .join(`<backup><duration>${measure.length}</duration></backup>`)
-      return `<measure number="${i + 1}"${implicit}>${attributesToXml(score, i)}${i === 0 ? tempoToXml(score) : ''}${staves}</measure>`
+      return `<measure number="${i + 1}"${implicit}>${attributesToXml(musicSheet, i)}${i === 0 ? tempoToXml(musicSheet) : ''}${staves}</measure>`
     })
     .join('')
   return `<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">${measuresXml}</part></score-partwise>`
