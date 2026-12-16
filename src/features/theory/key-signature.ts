@@ -128,7 +128,7 @@ const pitchClassToSignature: Record<
   { sharp?: KEY_SIGNATURE; flat?: KEY_SIGNATURE; default: KEY_SIGNATURE }
 > = {
   0: { default: 'C' },
-  1: { sharp: 'C#', flat: 'Db', default: 'C#' },
+  1: { default: 'Db' },
   2: { default: 'D' },
   3: { flat: 'Eb', default: 'Eb' },
   4: { default: 'E' },
@@ -138,7 +138,7 @@ const pitchClassToSignature: Record<
   8: { flat: 'Ab', default: 'Ab' },
   9: { default: 'A' },
   10: { flat: 'Bb', default: 'Bb' },
-  11: { sharp: 'B', flat: 'Cb', default: 'B' },
+  11: { default: 'B' },
 }
 
 export function transposeKeySignature(

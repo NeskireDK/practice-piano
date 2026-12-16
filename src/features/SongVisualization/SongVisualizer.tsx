@@ -4,6 +4,7 @@ import { transposeKeySignature } from '@/features/theory'
 import { useSize } from '@/hooks'
 import { Hand, Song, SongConfig } from '@/types'
 import { LegacyRef, useEffect, useMemo, useRef } from 'react'
+import { getOpeningKey } from '../music-sheet/opening-key'
 import { usePlayer } from '../player'
 import { GivenState, render } from './canvas-renderer'
 import { waitForImages } from './images'
@@ -52,12 +53,14 @@ function CanvasRenderer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [width, height]) as DOMRect
 
+  const openingKey = useMemo(() => song && getOpeningKey(song), [song])
+
   function renderCanvas(ctx: CanvasRenderingContext2D, { width, height }: any) {
     if (!song || !isReady.current) {
       return
     }
 
-    const baseKeySignature = config.keySignature ?? song.keySignature
+    const baseKeySignature = config.keySignature ?? openingKey
     const transpose = config.transpose ?? 0
     const effectiveKeySignature = baseKeySignature ?? 'C'
     const state: GivenState = {
