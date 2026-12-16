@@ -30,7 +30,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { SettingsPanel, TopBar } from './components'
 import CountdownOverlay from './components/CountdownOverlay'
-import KeyBar from './components/KeyBar'
+import KeyPanelToggle from './components/KeyPanelToggle'
 import { MidiModal } from './components/MidiModal'
 import { StatsPopup } from './components/StatsPopup'
 import TimelineStrip from './components/TimelineStrip'
@@ -142,6 +142,8 @@ export default function PlaySongPage() {
   const [songConfig, setSongConfig] = useSongSettings(id)
   const isRecording = !!recording
   const isLooping = songConfig.loop?.enabled ?? false
+  const [isKeyPanelOpen, setKeyPanelOpen] = useState(false)
+  const isSheetView = songConfig.visualization !== 'falling-notes'
   useWakeLock()
   const hand =
     songConfig.left && songConfig.right
@@ -422,6 +424,18 @@ export default function PlaySongPage() {
             statsVisible={statsVisible}
             view={songConfig.visualization}
             onSelectView={handleViewSelect}
+            viewOptions={
+              song &&
+              isSheetView && (
+                <KeyPanelToggle
+                  song={song}
+                  config={songConfig}
+                  isOpen={isKeyPanelOpen}
+                  onToggle={setKeyPanelOpen}
+                  onChange={setSongConfig}
+                />
+              )
+            }
           />
         )}
         <div
@@ -432,19 +446,12 @@ export default function PlaySongPage() {
         >
           {songConfig.visualization === 'music-sheet' ? (
             song && (
-              <div className="flex h-full flex-col">
-                {!isRecording && (
-                  <KeyBar song={song} config={songConfig} onChange={setSongConfig} />
-                )}
-                <div className="relative min-h-0 flex-1">
-                  <MusicSheetView
-                    song={song}
-                    config={songConfig}
-                    hands={getHandSettings(songConfig)}
-                    loopRange={selectedRange}
-                  />
-                </div>
-              </div>
+              <MusicSheetView
+                song={song}
+                config={songConfig}
+                hands={getHandSettings(songConfig)}
+                loopRange={selectedRange}
+              />
             )
           ) : (
             <SongVisualizer

@@ -2,7 +2,7 @@ import { Tooltip } from '@/components'
 import { ArrowLeft, BarChart2, KeyboardMusic, Settings } from '@/icons'
 import type { VisualizationMode } from '@/types'
 import clsx from 'clsx'
-import React, { MouseEvent, PropsWithChildren } from 'react'
+import React, { MouseEvent, PropsWithChildren, ReactNode } from 'react'
 import { Button, TooltipTrigger } from 'react-aria-components'
 import ViewTabs from './ViewTabs'
 
@@ -17,6 +17,7 @@ type TopBarProps = {
   onToggleSettings: () => void
   view: VisualizationMode
   onSelectView: (view: VisualizationMode) => void
+  viewOptions?: ReactNode
 }
 
 export default function TopBar({
@@ -30,6 +31,7 @@ export default function TopBar({
   onToggleSettings,
   view,
   onSelectView,
+  viewOptions,
 }: TopBarProps) {
   return (
     <div className="relative z-10 h-14 w-screen border-b border-[#20222a] bg-[#15161b] px-2 sm:px-4">
@@ -54,10 +56,11 @@ export default function TopBar({
             )}
           </div>
         </div>
-        <div className="justify-self-center">
+        <div className="flex items-center gap-1 justify-self-center sm:gap-2">
           <ViewTabs selected={view} onSelect={onSelectView} />
+          {viewOptions}
         </div>
-        <div className="flex items-center justify-end gap-3 md:gap-8">
+        <div className="flex items-center justify-end gap-2 sm:gap-3 md:gap-8">
           <ButtonWithTooltip
             tooltip={statsVisible ? 'Hide Stats' : 'Show Stats'}
             isActive={statsVisible}
