@@ -35,7 +35,7 @@ export async function fetchMidiLibrary(
   if (!rootListing) {
     return undefined
   }
-  const files = await collectFiles(fetchUrl, '', rootListing, MAX_FOLDER_DEPTH)
+  const files = await collectFiles(fetchUrl, '', rootListing, MAX_FOLDER_DEPTH, knownSongs)
   const knownById = new Map(knownSongs.map((song) => [song.id, song]))
   const songs = await Promise.all(
     files.map((file) => {
@@ -62,18 +62,26 @@ async function fetchListing(fetchUrl: Fetch, folder: string): Promise<ListingEnt
   return (await response.json()) ?? []
 }
 
-async function readSubfolder(fetchUrl: Fetch, folder: string) {
-  try {
-    return await fetchListing(fetchUrl, folder)
-  } catch (error) {
-    console.error(`Skipping unreadable library folder ${folder}:`, error)
-    return undefined
-  }
-}
-
 interface LibraryFile {
   id: string
   lastModified: number
+}
+
+async function collectSubfolder(
+  fetchUrl: Fetch,
+  folder: string,
+  depthLeft: number,
+  knownSongs: SongMetadata[],
+): Promise<LibraryFile[]> {
+  try {
+    const listing = await fetchListing(fetchUrl, folder)
+    return await collectFiles(fetchUrl, folder, listing ?? [], depthLeft, knownSongs)
+  } catch (error) {
+    console.error(`Library folder ${folder} is unreadable, keeping its known songs:`, error)
+    return knownSongs
+      .filter((song) => song.id.startsWith(folder))
+      .map((song) => ({ id: song.id, lastModified: song.lastModified! }))
+  }
 }
 
 async function collectFiles(
@@ -81,6 +89,7 @@ async function collectFiles(
   folder: string,
   entries: ListingEntry[],
   depthLeft: number,
+  knownSongs: SongMetadata[],
 ): Promise<LibraryFile[]> {
   const nested = await Promise.all(
     entries.map(async (entry) => {
@@ -88,8 +97,7 @@ async function collectFiles(
         return [{ id: folder + entry.name, lastModified: Date.parse(entry.mod_time) }]
       }
       const subfolder = `${folder}${entry.name.replace(/\/$/, '')}/`
-      const listing = depthLeft > 0 ? await readSubfolder(fetchUrl, subfolder) : undefined
-      return collectFiles(fetchUrl, subfolder, listing ?? [], depthLeft - 1)
+      return depthLeft > 0 ? collectSubfolder(fetchUrl, subfolder, depthLeft - 1, knownSongs) : []
     }),
   )
   return nested.flat().filter((file) => /\.midi?$/i.test(file.id))

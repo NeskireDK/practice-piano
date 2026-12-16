@@ -20,6 +20,7 @@ export type MusicSheetOptions = {
 }
 
 const MIDDLE_C = 60
+const MIN_NOTES_TO_INFER_KEY = 8
 const COMFORTABLE_PITCHES: Record<Clef, { own: number; other: number }> = {
   bass: { own: 64, other: 59 },
   treble: { own: 55, other: 60 },
@@ -41,7 +42,7 @@ function findLatest<T extends { time: number }>(events: T[], time: number): T | 
 function getNotesBeforeKnownKey({ notes, keySignatures = [] }: Song) {
   const firstKnownKey = keySignatures[0]
   const before = firstKnownKey ? notes.filter((note) => note.time < firstKnownKey.time) : []
-  return before.length > 0 ? before : notes
+  return before.length >= MIN_NOTES_TO_INFER_KEY ? before : notes
 }
 
 function buildMeasures(song: Song, { keySignature, transpose }: MusicSheetOptions): KeyedMeasure[] {

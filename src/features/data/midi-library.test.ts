@@ -63,6 +63,23 @@ describe('MIDI library', () => {
     expect(songs?.map((song) => song.id)).toEqual(['good.mid'])
   })
 
+  test('keeps the known songs of a subfolder that fails', async () => {
+    const known = {
+      id: 'Yiruma/known.mid',
+      file: 'Yiruma/known.mid',
+      title: 'known - Yiruma',
+      source: 'library' as const,
+      difficulty: 0,
+      duration: 5,
+      lastModified: Date.parse(MODIFIED),
+    }
+    const server = serverWith({
+      '/library/': [folder('Yiruma')],
+      '/library/Yiruma/': new Response('', { status: 500 }),
+    })
+    expect(await fetchMidiLibrary(server, oneMinute, [known])).toEqual([known])
+  })
+
   test('skips a song that cannot be read', async () => {
     const server = serverWith({
       '/library/': [file('good.mid'), file('gone.mid')],

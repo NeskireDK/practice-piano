@@ -13,8 +13,10 @@ type ViewTabsProps = {
   onSelect: (view: VisualizationMode) => void
 }
 
+const DIRECT_POINTERS = ['mouse', 'touch', 'pen']
+
 function returnShortcutsToPage({ pointerType, target }: PressEvent) {
-  if (pointerType !== 'keyboard' && target instanceof HTMLElement) {
+  if (DIRECT_POINTERS.includes(pointerType) && target instanceof HTMLElement) {
     target.blur()
   }
 }

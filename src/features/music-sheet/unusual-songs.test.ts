@@ -56,12 +56,30 @@ describe('unusual songs', () => {
   })
 
   it('follows later key changes when the opening C is doubtful', () => {
-    const notes = [60, 70, 65, 69, 64, 68, 71, 75].map((midi, beat) => ({ midi, beat }))
+    const opening = [60, 70, 65, 69, 60, 70, 65, 69]
+    const notes = [...opening, 64, 68, 71, 75].map((midi, beat) => ({ midi, beat }))
+    const keys = [
+      { beat: 0, sharps: 0 },
+      { beat: 8, sharps: 4 },
+    ]
+    expect(toMusicSheet({ notes, keys }).measures.map(({ key }) => key)).toEqual(['F', 'F', 'E'])
+  })
+
+  it('does not guess the opening key from a few notes', () => {
+    const notes = [61, 63, 61, 63, 64, 68, 71, 75].map((midi, beat) => ({ midi, beat }))
     const keys = [
       { beat: 0, sharps: 0 },
       { beat: 4, sharps: 4 },
     ]
-    expect(toMusicSheet({ notes, keys }).measures.map(({ key }) => key)).toEqual(['F', 'E'])
+    expect(toMusicSheet({ notes, keys }).measures[0].key).toBe('E')
+  })
+
+  it('does not add a bar when the first time signature is a tick late', () => {
+    const notes = [0, 1, 2].map((beat) => ({ midi: 60, beat }))
+    const meters = [{ beat: 1 / 480, timeSignature: [3, 4] as [number, number] }]
+    const { measures } = toMusicSheet({ notes, meters })
+    expect(measures).toHaveLength(1)
+    expect(measures[0]).toMatchObject({ start: 0, length: 72, numerator: 3 })
   })
 
   it('leaves out bars too short to write', () => {
