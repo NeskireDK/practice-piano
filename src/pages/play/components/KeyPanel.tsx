@@ -1,11 +1,14 @@
 import { getKeyName, getOpeningKey } from '@/features/music-sheet/opening-key'
+import { showBassChordsAtom } from '@/features/music-sheet/settings'
 import { transposeKeySignature } from '@/features/theory'
 import type { Song, SongConfig } from '@/types'
+import { useAtom } from 'jotai'
 import { Minus, Plus } from 'lucide-react'
 import { useMemo } from 'react'
 import { Button } from 'react-aria-components'
 import KeySelect from './KeySelect'
 import { returnShortcutsToPage } from './return-shortcuts-to-page'
+import SidebarSwitch from './SidebarSwitch'
 
 const MAX_TRANSPOSE = 12
 const BUTTON_STYLE =
@@ -16,6 +19,7 @@ type KeyPanelProps = { song: Song; config: SongConfig; onChange: (config: SongCo
 /** Key signature and transpose, laid over the sheet music. */
 export default function KeyPanel({ song, config, onChange }: KeyPanelProps) {
   const { keySignature, transpose = 0 } = config
+  const [showBassChords, setShowBassChords] = useAtom(showBassChordsAtom)
   const openingKey = useMemo(() => getOpeningKey(song), [song])
   const resultingKey = transposeKeySignature(keySignature ?? openingKey, transpose)
   const setTranspose = (semitones: number) => onChange({ ...config, transpose: semitones })
@@ -70,6 +74,17 @@ export default function KeyPanel({ song, config, onChange }: KeyPanelProps) {
           <Button className={`${BUTTON_STYLE} px-2`} onPress={() => setTranspose(0)}>
             Reset
           </Button>
+        </div>
+      )}
+      {config.visualization === 'music-sheet' && (
+        <div className="flex items-center justify-between">
+          Bass chords (beta)
+          <SidebarSwitch
+            size="sm"
+            label="Bass chords (beta)"
+            isSelected={showBassChords}
+            onChange={setShowBassChords}
+          />
         </div>
       )}
     </div>

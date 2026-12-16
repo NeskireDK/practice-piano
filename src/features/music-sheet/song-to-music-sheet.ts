@@ -1,5 +1,6 @@
 import { KEY_SIGNATURE, transposeKeySignature, transposeMidi } from '@/features/theory'
 import type { Hand, HandSettings, Song } from '@/types'
+import { BassChord, findBassChords } from './bass-chords'
 import { mergeOnsets, Onset } from './onsets'
 import { getOpeningKey } from './opening-key'
 import { buildStaffRhythm, SheetMeasure, StaffRhythm, TimedNote, UNITS_PER_QUARTER } from './rhythm'
@@ -12,6 +13,7 @@ export type MusicSheet = {
   measures: KeyedMeasure[]
   staves: [Staff, Staff]
   onsets: Onset[]
+  bassChords: BassChord[]
   quarterBpm?: number
 }
 
@@ -19,6 +21,7 @@ export type MusicSheetOptions = {
   hands: HandSettings
   transpose: number
   keySignature?: KEY_SIGNATURE
+  showBassChords?: boolean
 }
 
 const MIDDLE_C = 60
@@ -128,6 +131,7 @@ export function songToMusicSheet(song: Song, options: MusicSheetOptions): MusicS
   return {
     measures,
     staves,
+    bassChords: options.showBassChords ? findBassChords({ left, right }, measures) : [],
     onsets: mergeOnsets(staves.map((staff) => staff.onsets)),
     quarterBpm: song.bpms[0]?.bpm,
   }

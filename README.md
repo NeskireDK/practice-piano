@@ -6,7 +6,7 @@ A free web app for practising piano with a MIDI keyboard. Load any MIDI file, re
 
 Three views, one tab each:
 
-- **Music sheet**: the whole song as sheet music, made from the MIDI file in your browser. Click anywhere to move there. The page can follow you: while playback is paused, play on your keyboard and it finds your place from the last 20 keys, and goes back when you repeat a passage. It allows 8% wrong keys; change that under Settings, Display.
+- **Music sheet**: the whole song as sheet music, made from the MIDI file in your browser. Click anywhere to move there. The page can follow you: while playback is paused, play on your keyboard and it finds your place from the last 20 keys, and goes back when you repeat a passage. It allows 8% wrong keys; change that with Precision under Settings, Display. **Bass chords** (beta, off by default) writes the chord the left hand plays above the staff: the simplest chord that explains at least 80% of its notes.
 - **Smart sheet**: notes scrolling by on a staff.
 - **Piano roll**: notes falling onto a keyboard.
 

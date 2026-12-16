@@ -1,3 +1,4 @@
+import type { BassChord } from './bass-chords'
 import { PlacedValue, splitIntoNoteValues } from './note-values'
 import { getFifths, spellPitch } from './pitch-spelling'
 import {
@@ -28,6 +29,7 @@ const CLEF_XML: Record<Clef, string> = {
   treble: '<sign>G</sign><line>2</line>',
   bass: '<sign>F</sign><line>4</line>',
 }
+const CHORD_VOICE = 4
 const BEAMED_TYPES = ['eighth', '16th', '32nd']
 
 function overlaps(entry: VoiceEntry, start: number, end: number) {
@@ -203,6 +205,42 @@ function staffToXml(staff: Staff, staffIndex: number, measure: KeyedMeasure): st
     .join(`<backup><duration>${measure.length}</duration></backup>`)
 }
 
+function rootToXml(pitchClass: number, fifths: number, part: 'root' | 'bass') {
+  const { step, alter } = spellPitch(pitchClass, fifths)
+  const alterXml = alter === 0 ? '' : `<${part}-alter>${alter}</${part}-alter>`
+  return `<${part}><${part}-step>${step}</${part}-step>${alterXml}</${part}>`
+}
+
+function chordToXml({ root, quality, bass }: BassChord, fifths: number) {
+  const bassXml = bass === root ? '' : rootToXml(bass, fifths, 'bass')
+  return `<harmony>${rootToXml(root, fifths, 'root')}<kind>${quality}</kind>${bassXml}<staff>1</staff></harmony>`
+}
+
+/** A voice of hidden rests, so a chord name can stand where no note starts. */
+function bassChordsToXml(musicSheet: MusicSheet, measure: KeyedMeasure): string {
+  const end = measure.start + measure.length
+  const chords = musicSheet.bassChords.filter(
+    (chord) => chord.start >= measure.start && chord.start < end,
+  )
+  if (chords.length === 0) {
+    return ''
+  }
+  const restsToXml = (from: number, to: number) =>
+    splitIntoNoteValues(from, to, measure, new Set())
+      .map(
+        ({ length, type, dots }) =>
+          `<note print-object="no"><rest/><duration>${length}</duration><voice>${CHORD_VOICE}</voice><type>${type}</type>${'<dot/>'.repeat(dots)}<staff>1</staff></note>`,
+      )
+      .join('')
+  const chordsXml = chords
+    .map((chord, i) => {
+      const nextStart = chords[i + 1]?.start ?? end
+      return chordToXml(chord, getFifths(measure.key)) + restsToXml(chord.start, nextStart)
+    })
+    .join('')
+  return `<backup><duration>${measure.length}</duration></backup>${restsToXml(measure.start, chords[0].start)}${chordsXml}`
+}
+
 function attributesToXml(musicSheet: MusicSheet, index: number): string {
   const measure = musicSheet.measures[index]
   const previous = musicSheet.measures[index - 1]
@@ -252,7 +290,7 @@ export function musicSheetToXml(musicSheet: MusicSheet): string {
       const staves = musicSheet.staves
         .map((staff, staffIndex) => staffToXml(staff, staffIndex, measure))
         .join(`<backup><duration>${measure.length}</duration></backup>`)
-      return `<measure number="${i + 1}"${implicit}>${attributesToXml(musicSheet, i)}${i === 0 ? tempoToXml(musicSheet) : ''}${staves}</measure>`
+      return `<measure number="${i + 1}"${implicit}>${attributesToXml(musicSheet, i)}${i === 0 ? tempoToXml(musicSheet) : ''}${staves}${bassChordsToXml(musicSheet, measure)}</measure>`
     })
     .join('')
   return `<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">${measuresXml}</part></score-partwise>`

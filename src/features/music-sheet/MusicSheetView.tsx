@@ -3,6 +3,7 @@ import { HAND_COLORS } from '@/features/SongVisualization/handColors'
 import { useRAFLoop, useSize } from '@/hooks'
 import type { HandSettings, Song, SongConfig } from '@/types'
 import clsx from 'clsx'
+import { useAtomValue } from 'jotai'
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
 import { MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useFollowPlaying } from '../follow-playing'
@@ -18,6 +19,7 @@ import {
 } from './music-sheet-layout'
 import { musicSheetToXml } from './musicxml'
 import { keepInOrder, toRecordedPosition, toWrittenPosition } from './onsets'
+import { showBassChordsAtom } from './settings'
 import { secondsToUnits, songToMusicSheet, unitsToSeconds } from './song-to-music-sheet'
 
 type MusicSheetViewProps = {
@@ -77,12 +79,13 @@ export default function MusicSheetView({ song, config, hands, loopRange }: Music
   const stableHands = useMemo<HandSettings>(() => JSON.parse(handsKey), [handsKey])
   const { keySignature, transpose, musicSheetZoom = 1, followPlaying = true } = config
   const zoom = musicSheetZoom * (width < NARROW_SCREEN ? 0.7 : 1)
+  const showBassChords = useAtomValue(showBassChordsAtom)
   const sheetWidth = Math.floor(width)
   const isEmpty = song.notes.length === 0
 
   const musicSheet = useMemo(
-    () => songToMusicSheet(song, { hands: stableHands, transpose, keySignature }),
-    [song, stableHands, transpose, keySignature],
+    () => songToMusicSheet(song, { hands: stableHands, transpose, keySignature, showBassChords }),
+    [song, stableHands, transpose, keySignature, showBassChords],
   )
   const orderedOnsets = useMemo(() => keepInOrder(musicSheet.onsets), [musicSheet])
   const musicXml = useMemo(() => musicSheetToXml(musicSheet), [musicSheet])
