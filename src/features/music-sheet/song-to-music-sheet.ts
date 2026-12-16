@@ -1,5 +1,6 @@
 import { KEY_SIGNATURE, transposeKeySignature, transposeMidi } from '@/features/theory'
 import type { Hand, HandSettings, Song } from '@/types'
+import { mergeOnsets, Onset } from './onsets'
 import { getOpeningKey } from './opening-key'
 import { buildStaffRhythm, SheetMeasure, StaffRhythm, TimedNote, UNITS_PER_QUARTER } from './rhythm'
 
@@ -10,6 +11,7 @@ export type Staff = StaffRhythm & { clefs: Clef[] }
 export type MusicSheet = {
   measures: KeyedMeasure[]
   staves: [Staff, Staff]
+  onsets: Onset[]
   quarterBpm?: number
 }
 
@@ -30,7 +32,7 @@ export function secondsToUnits(song: Song, seconds: number) {
 }
 
 export function unitsToSeconds(song: Song, units: number) {
-  return song.ticksToSeconds((units * song.ppq) / UNITS_PER_QUARTER)
+  return song.ticksToSeconds(Math.round((units * song.ppq) / UNITS_PER_QUARTER))
 }
 
 function findLatest<T extends { time: number }>(events: T[], time: number): T | undefined {
@@ -122,9 +124,11 @@ export function songToMusicSheet(song: Song, options: MusicSheetOptions): MusicS
     ...buildStaffRhythm(notes, measures),
     clefs: chooseClefs(notes, measures, initialClef),
   })
+  const staves: [Staff, Staff] = [buildStaff(right, 'treble'), buildStaff(left, 'bass')]
   return {
     measures,
-    staves: [buildStaff(right, 'treble'), buildStaff(left, 'bass')],
+    staves,
+    onsets: mergeOnsets(staves.map((staff) => staff.onsets)),
     quarterBpm: song.bpms[0]?.bpm,
   }
 }
