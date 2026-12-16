@@ -26,6 +26,19 @@ function getTimeSignatureEvents(parsed: tonejs.Midi): TimeSignatureEvent[] {
   return [DEFAULT_TIME_SIGNATURE]
 }
 
+/** One key per position. Unused tracks often claim C, so any other key at the same position wins. */
+function getKeySignatureEvents(parsed: tonejs.Midi): { ticks: number; key: KEY_SIGNATURE }[] {
+  const keyByTicks = new Map<number, KEY_SIGNATURE>()
+  for (const { ticks, key } of parsed.header.keySignatures) {
+    if (key !== 'C' || !keyByTicks.has(ticks)) {
+      keyByTicks.set(ticks, key as KEY_SIGNATURE)
+    }
+  }
+  return [...keyByTicks]
+    .map(([ticks, key]) => ({ ticks, key }))
+    .sort((event1, event2) => event1.ticks - event2.ticks)
+}
+
 function getTrackEndTicks(parsed: tonejs.Midi): number[] {
   return parsed.tracks
     .map((track) => track.endOfTrackTicks)
@@ -156,13 +169,8 @@ export default function parseMidi(midiData: Uint8Array): Song {
     timeSigEvents.find((event) => event.timeSignature[0] > 1) ?? timeSigEvents[0]
   const timeSignature = primaryTimeSigEvent?.timeSignature ?? [4, 4]
 
-  const keySignatureEvents = parsed.header.keySignatures ?? []
-  let keySignature: KEY_SIGNATURE | undefined
-  if (keySignatureEvents.length > 0) {
-    const minTick = Math.min(...keySignatureEvents.map((event) => event.ticks ?? 0))
-    const lastAtMinTick = [...keySignatureEvents].reverse().find((event) => event.ticks === minTick)
-    keySignature = lastAtMinTick?.key as KEY_SIGNATURE
-  }
+  const keySignatureEvents = getKeySignatureEvents(parsed)
+  let keySignature: KEY_SIGNATURE | undefined = keySignatureEvents[0]?.key
   // MIDI files often emit keysig=0 ("C") even when the score's key is unknown.
   // Treat C as unknown unless it passes the "all white keys" heuristic below.
   if (keySignature === 'C') {
@@ -188,6 +196,12 @@ export default function parseMidi(midiData: Uint8Array): Song {
     timeSignature: { numerator: timeSignature[0], denominator: timeSignature[1] },
     timeSignatures,
     keySignature,
+    keySignatures: keySignature
+      ? keySignatureEvents.map(({ ticks, key }) => ({
+          time: parsed.header.ticksToSeconds(ticks),
+          key,
+        }))
+      : undefined,
     items: sort([...measures, ...notes]),
     ppq: parsed.header.ppq,
     secondsToTicks: (n) => parsed.header.secondsToTicks(n),

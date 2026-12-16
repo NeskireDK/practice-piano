@@ -1,8 +1,10 @@
 import { Tooltip } from '@/components'
 import { ArrowLeft, BarChart2, KeyboardMusic, Settings } from '@/icons'
+import type { VisualizationMode } from '@/types'
 import clsx from 'clsx'
 import React, { MouseEvent, PropsWithChildren } from 'react'
 import { Button, TooltipTrigger } from 'react-aria-components'
+import ViewTabs from './ViewTabs'
 
 type TopBarProps = {
   title?: string
@@ -13,6 +15,8 @@ type TopBarProps = {
   statsVisible: boolean
   isSettingsOpen: boolean
   onToggleSettings: () => void
+  view: VisualizationMode
+  onSelectView: (view: VisualizationMode) => void
 }
 
 export default function TopBar({
@@ -24,15 +28,17 @@ export default function TopBar({
   onClickStats,
   isSettingsOpen,
   onToggleSettings,
+  view,
+  onSelectView,
 }: TopBarProps) {
   return (
-    <div className="relative z-10 h-14 w-screen border-b border-[#20222a] bg-[#15161b] px-4">
-      <div className="flex h-full items-center justify-between">
-        <div className="flex items-center gap-3">
+    <div className="relative z-10 h-14 w-screen border-b border-[#20222a] bg-[#15161b] px-2 sm:px-4">
+      <div className="grid h-full grid-cols-[auto_1fr_auto] items-center gap-2 md:grid-cols-[1fr_auto_1fr]">
+        <div className="flex min-w-0 items-center gap-3">
           <ButtonWithTooltip tooltip="Back" onClick={onClickBack}>
             <ArrowLeft size={24} />
           </ButtonWithTooltip>
-          <div className="flex flex-col">
+          <div className="hidden min-w-0 flex-col md:flex">
             {title && (
               <span
                 className="max-w-[320px] truncate text-sm font-semibold text-white"
@@ -48,7 +54,10 @@ export default function TopBar({
             )}
           </div>
         </div>
-        <div className="flex items-center gap-4 md:gap-8">
+        <div className="justify-self-center">
+          <ViewTabs selected={view} onSelect={onSelectView} />
+        </div>
+        <div className="flex items-center justify-end gap-3 md:gap-8">
           <ButtonWithTooltip
             tooltip={statsVisible ? 'Hide Stats' : 'Show Stats'}
             isActive={statsVisible}

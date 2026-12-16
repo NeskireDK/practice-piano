@@ -1,0 +1,186 @@
+import type { TimedNote } from './rhythm'
+
+type Chord = { position: number; midiNotes: Set<number> }
+type KeyPress = { midiNote: number; positionBefore: number }
+type Alignment = {
+  position: number
+  score: number
+  hits: number
+  pressesSinceJump: number
+}
+
+const WINDOWS = [20, 10]
+const REQUIRED_ACCURACY = 0.8
+const MIN_PRESSES_AFTER_JUMP = 6
+const JUMP_COST = 3
+const FAR_JUMP_COST = 1
+const FAR_DISTANCE = 96 * 8
+const SKIPPED_CHORD_COST = 0.5
+const MAX_SKIPPED_CHORDS = 2
+const WRONG_NOTE_COST = 0.25
+const UNPLAYED_NOTE_COST = 0.5
+const SAME_CHORD_TOLERANCE = 1.5
+
+function groupIntoChords(notes: TimedNote[]): Chord[] {
+  const chords: Chord[] = []
+  for (const note of [...notes].sort((a, b) => a.start - b.start)) {
+    const current = chords.at(-1)
+    if (current && note.start - current.position <= SAME_CHORD_TOLERANCE) {
+      current.midiNotes.add(note.midiNote)
+    } else {
+      chords.push({ position: note.start, midiNotes: new Set([note.midiNote]) })
+    }
+  }
+  return chords
+}
+
+function getJumpCost(from: number, to: number) {
+  return JUMP_COST + FAR_JUMP_COST * Math.min(1, Math.abs(to - from) / FAR_DISTANCE)
+}
+
+function indexOfMax(values: Float64Array) {
+  let best = 0
+  for (let i = 1; i < values.length; i++) {
+    if (values[i] > values[best]) {
+      best = i
+    }
+  }
+  return best
+}
+
+/** Find where the pressed keys fit the chords best, allowing slips, skips and restarts. */
+function align(presses: KeyPress[], chords: Chord[]): Alignment | undefined {
+  if (chords.length === 0) {
+    return undefined
+  }
+  const origin = presses[0].positionBefore
+  const originIndex = Math.max(
+    0,
+    chords.findLastIndex((chord) => chord.position <= origin + SAME_CHORD_TOLERANCE),
+  )
+  let scores = Float64Array.from(chords, (chord, i) =>
+    i === originIndex ? 0 : -getJumpCost(origin, chord.position),
+  )
+  let hits = new Uint8Array(chords.length)
+  let jumpedAt = Int8Array.from(chords, (_, i) => (i === originIndex ? -1 : 0))
+  let arrivedAt = new Int8Array(chords.length).fill(-1)
+
+  const isPressedSince = (midiNote: number, since: number, until: number) => {
+    for (let i = Math.max(0, since); i < until; i++) {
+      if (presses[i].midiNote === midiNote) {
+        return true
+      }
+    }
+    return false
+  }
+  const getUnplayedCost = (chordIndex: number, pressIndex: number) => {
+    if (arrivedAt[chordIndex] === -1) {
+      return 0
+    }
+    const pressed = pressIndex - arrivedAt[chordIndex]
+    return UNPLAYED_NOTE_COST * Math.max(0, chords[chordIndex].midiNotes.size - pressed)
+  }
+
+  presses.forEach(({ midiNote }, pressIndex) => {
+    const bestBefore = indexOfMax(scores)
+    const nextScores = new Float64Array(chords.length)
+    const nextHits = new Uint8Array(chords.length)
+    const nextJumpedAt = new Int8Array(chords.length)
+    const nextArrivedAt = new Int8Array(chords.length)
+
+    for (let i = 0; i < chords.length; i++) {
+      let from = i
+      let score = scores[i] - WRONG_NOTE_COST
+      let isHit = false
+      let isJump = false
+      if (chords[i].midiNotes.has(midiNote)) {
+        const furthestBack = Math.max(0, i - 1 - MAX_SKIPPED_CHORDS)
+        if (!isPressedSince(midiNote, arrivedAt[i], pressIndex)) {
+          score = scores[i] + 1
+          isHit = true
+        }
+        for (let candidate = i - 1; candidate >= furthestBack; candidate--) {
+          const skipped = i - 1 - candidate
+          const candidateScore =
+            scores[candidate] +
+            1 -
+            skipped * SKIPPED_CHORD_COST -
+            getUnplayedCost(candidate, pressIndex)
+          if (candidateScore > score) {
+            from = candidate
+            score = candidateScore
+            isHit = true
+          }
+        }
+        const jumpScore =
+          scores[bestBefore] + 1 - getJumpCost(chords[bestBefore].position, chords[i].position)
+        if (jumpScore > score) {
+          from = bestBefore
+          score = jumpScore
+          isHit = true
+          isJump = true
+        }
+      }
+      nextScores[i] = score
+      nextHits[i] = hits[from] + (isHit ? 1 : 0)
+      nextJumpedAt[i] = isJump ? pressIndex : jumpedAt[from]
+      nextArrivedAt[i] = from === i && !isJump ? arrivedAt[i] : pressIndex
+    }
+    scores = nextScores
+    hits = nextHits
+    jumpedAt = nextJumpedAt
+    arrivedAt = nextArrivedAt
+  })
+
+  const best = indexOfMax(scores)
+  return {
+    position: chords[best].position,
+    score: scores[best],
+    hits: hits[best],
+    pressesSinceJump: jumpedAt[best] === -1 ? Infinity : presses.length - jumpedAt[best],
+  }
+}
+
+/** Works out where in a score someone is playing from the keys they press. */
+export class ScoreFollower {
+  private readonly parts: Chord[][]
+  private presses: KeyPress[] = []
+  private position = 0
+
+  constructor({ left, right }: { left: TimedNote[]; right: TimedNote[] }) {
+    this.parts = [[...left, ...right], right, left].map(groupIntoChords)
+  }
+
+  /** Start over from a known position, for example after a click in the score. */
+  moveTo(position: number) {
+    this.position = position
+    this.presses = []
+  }
+
+  /** Take in one key press and return the position in the score, unchanged when unsure. */
+  press(midiNote: number): number {
+    this.presses.push({ midiNote, positionBefore: this.position })
+    this.presses = this.presses.slice(-WINDOWS[0])
+    for (const window of WINDOWS) {
+      const found = this.findPosition(this.presses.slice(-window))
+      if (found !== undefined) {
+        this.position = found
+        break
+      }
+    }
+    return this.position
+  }
+
+  private findPosition(presses: KeyPress[]): number | undefined {
+    const alignments = this.parts
+      .map((chords) => align(presses, chords))
+      .filter((alignment) => alignment !== undefined)
+    if (alignments.length === 0) {
+      return undefined
+    }
+    const best = alignments.reduce((a, b) => (b.score > a.score ? b : a))
+    const isAccurate = best.hits / presses.length >= REQUIRED_ACCURACY
+    const isSettled = best.pressesSinceJump >= MIN_PRESSES_AFTER_JUMP
+    return isAccurate && isSettled ? best.position : undefined
+  }
+}

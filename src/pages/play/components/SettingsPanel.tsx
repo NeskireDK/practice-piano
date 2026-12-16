@@ -49,11 +49,18 @@ const TRANSPOSE_OPTIONS = Array.from({ length: 25 }, (_, index) => index - 12).m
   name: value === 0 ? '0' : value > 0 ? `+${value}` : value.toString(),
 }))
 
+const SCORE_SIZES = [
+  { id: '0.75', name: 'Small' },
+  { id: '1', name: 'Normal' },
+  { id: '1.3', name: 'Large' },
+]
+
 const miniPlayer = new Player(getDefaultStore())
 
 export default function SettingsPanel(props: SidebarProps) {
   const { left, right, visualization, waiting, noteLabels, coloredNotes, keySignature, transpose } =
     props.config
+  const { followPlaying = true, scoreZoom = 1 } = props.config
   const { onClose, onLoopToggled, isLooping } = props
   const player = usePlayer()
   const bpmModifier = useAtomValue(player.getBpmModifier())
@@ -425,18 +432,47 @@ export default function SettingsPanel(props: SidebarProps) {
               selectedKey={visualization}
               onSelectionChange={(key) => handleVisualization(key as VisualizationMode)}
               items={[
-                { id: 'falling-notes', name: 'Falling notes' },
-                { id: 'sheet', name: 'Sheet hero (beta)' },
+                { id: 'score', name: 'Score' },
+                { id: 'sheet', name: 'Sheet hero' },
+                { id: 'falling-notes', name: 'Piano roll' },
               ]}
             >
               {(item) => <SelectItem>{item.name}</SelectItem>}
             </Select>
           </SettingRow>
-          {visualization === 'sheet' && (
+          {visualization !== 'falling-notes' && (
             <div className="ml-2 flex flex-col gap-3 border-l border-[#2b2a33] pl-9">
-              <SettingRow title="Colored notes" subtitle="Identify notes easier">
-                <SidebarSwitch isSelected={coloredNotes} onChange={handleColoredNotes} />
-              </SettingRow>
+              {visualization === 'score' && (
+                <>
+                  <SettingRow title="Follow my playing" subtitle="While playback is paused">
+                    <SidebarSwitch
+                      isSelected={followPlaying}
+                      onChange={(followPlaying) =>
+                        props.onChange({ ...props.config, followPlaying })
+                      }
+                    />
+                  </SettingRow>
+                  <SettingRow title="Score size">
+                    <Select
+                      aria-label="Score size"
+                      className="w-24"
+                      size="sm"
+                      selectedKey={scoreZoom.toString()}
+                      onSelectionChange={(key) =>
+                        props.onChange({ ...props.config, scoreZoom: Number(key) })
+                      }
+                      items={SCORE_SIZES}
+                    >
+                      {(item) => <SelectItem>{item.name}</SelectItem>}
+                    </Select>
+                  </SettingRow>
+                </>
+              )}
+              {visualization === 'sheet' && (
+                <SettingRow title="Colored notes" subtitle="Identify notes easier">
+                  <SidebarSwitch isSelected={coloredNotes} onChange={handleColoredNotes} />
+                </SettingRow>
+              )}
               <SettingRow title="Key signature" subtitle="Affects sharps/flats display">
                 <Select
                   aria-label="Key signature"
