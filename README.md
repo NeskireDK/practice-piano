@@ -1,22 +1,29 @@
 # Practice Piano
 
-A free web app for practising piano with a MIDI keyboard. Load any MIDI file, read it as sheet music or watch it as falling notes, slow it down, loop it, and let it wait for you to hit the right key.
+A free web app for practising piano with a MIDI keyboard, in the browser.
+
+Practice Piano continues [Sightread](https://github.com/sightread/sightread) as open source after Sightread's development moved to a private repository. The aim is an app anyone can host themselves, with no tracking, that teaches reading real sheet music while you play.
 
 <img alt="Music sheet with Für Elise" src="./public/images/mode_music_sheet_readme.png" style="max-width: 100%"/>
 
-Three views, one tab each:
+## Features
 
-- **Music sheet**: the whole song as sheet music, made from the MIDI file in your browser. Click anywhere to move there. The page can follow you: while playback is paused, play on your keyboard and it finds your place from the last 20 keys, and goes back when you repeat a passage. It allows 8% wrong keys; change that with Precision under Settings, Display. **Bass chords** (beta, off by default) writes the chord the left hand plays above the staff: the simplest chord that explains at least 80% of its notes.
-- **Smart sheet**: notes scrolling by on a staff.
-- **Piano roll**: notes falling onto a keyboard.
+- **Music sheet**: the whole song as sheet music, made from the MIDI file in your browser. Click a note to start there. The loop range is marked on the page.
+- **Follow my playing**: while paused, play on your keyboard and the page finds your place. **Precision** sets how many wrong keys it allows (8% by default).
+- **Bass chords** (beta, off by default): the chord the left hand plays, written above the staff.
+- **Smart sheet**: notes scrolling by on a staff. **Piano roll**: notes falling onto a keyboard.
+- **Key and transpose**: the key is found automatically and can be chosen by hand. Key changes in the song are followed in every view, and notes are named the same way in all of them.
+- **Practice tools**: wait for the right key, slow down, loop, metronome and count-in.
+- **Your own songs**: point the app at a folder of MIDI files.
+- **Self-hosting**: signed builds, a firewall-limited web server, no analytics.
 
-A MIDI file holds only notes, timing, key and meter, so the music sheet has no fingering, slurs or dynamics, and looser recordings look messier than songs exported from a notation program.
+A MIDI file holds only notes, timing, key and meter, so the music sheet has no fingering, slurs or dynamics, and loosely played recordings look messier than songs exported from a notation program.
+
+Changes are listed in [CHANGELOG.md](CHANGELOG.md), plans in [TODO.md](TODO.md).
 
 ## Relationship to Sightread
 
-This is a **modified version** of [Sightread](https://github.com/sightread/sightread), forked on 2026-12-15 from commit `3836a79`, the last public release before its development moved to a private repository. It is an independent project, not affiliated with or endorsed by Sightread Studio, LLC.
-
-Changes so far: new name and icon, Google Analytics and affiliate links removed, soundfonts served from this repository's releases, third-party license notices added, build and hosting scripts, your own song folder, the Music sheet view that follows your playing, Sightread's scrolling staff view renamed to Smart sheet, and one way of naming notes in every view that follows the key changes written in the song. What is planned is in [TODO.md](TODO.md). The git history has the details.
+This is a **modified version** of Sightread, forked on 2026-12-15 from commit `3836a79`, its last public release. It is an independent project, not affiliated with or endorsed by Sightread Studio, LLC.
 
 ## Run it locally
 
