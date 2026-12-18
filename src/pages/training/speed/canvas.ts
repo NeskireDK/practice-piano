@@ -7,12 +7,13 @@ import {
   drawStaffConnectingLine,
   drawStaffLines,
   drawSymbol,
+  getAccidentalGlyph,
   getNoteY,
   PLAY_NOTES_WIDTH,
   STAFF_SPACE,
 } from '@/features/drawing'
 import midiState from '@/features/midi'
-import { getKey, glyphs } from '@/features/theory'
+import { getFifths, spellPitch } from '@/features/theory'
 import { Size } from '@/types'
 import { SpeedTrainingConfig as SpeedConfig, SpeedState } from './page'
 
@@ -83,7 +84,9 @@ function renderSheetNote(state: State, midiNote: number, idx: number): void {
 
   const playNotesLineX = getPlayNotesLineX()
   let canvasX = posX + playNotesLineX + PLAY_NOTES_WIDTH / 2
-  let canvasY = getNoteY(midiNote, staff, staffTopY)
+  const fifths = getFifths(speedConfig.keySignature)
+  const pitch = spellPitch(midiNote, fifths)
+  let canvasY = getNoteY(pitch, staff, staffTopY)
 
   // Return if already offscreen past playNotesLine.
   if (canvasX < playNotesLineX - 10) {
@@ -91,21 +94,17 @@ function renderSheetNote(state: State, midiNote: number, idx: number): void {
     return
   }
 
-  drawLedgerLines(ctx, canvasX - 13, 33, staffTopY, midiNote, staff)
+  drawLedgerLines(ctx, canvasX - 13, 33, staffTopY, pitch, staff)
   drawMusicNote(ctx, canvasX, canvasY, 'black')
 
-  const key = getKey(midiNote)
-  const accidental = key.length == 2 && key[1]
+  const accidental = getAccidentalGlyph(pitch, fifths)
   if (accidental) {
-    ctx.font = `bold 16px ${TEXT_FONT}`
-    ctx.fillStyle = 'black'
-    ctx.fillText(accidental, canvasX - 20, canvasY + 6)
+    drawSymbol(ctx, accidental, canvasX - 20, canvasY, STAFF_FIVE_LINES_HEIGHT * 0.8)
   }
   if (state.speedConfig.displayLetter) {
     ctx.font = `9px ${TEXT_FONT}`
     ctx.fillStyle = 'white'
-    const step = key[0]
-    ctx.fillText(step, canvasX, canvasY + 3)
+    ctx.fillText(pitch.step, canvasX, canvasY + 3)
   }
   ctx.restore()
 }
@@ -117,20 +116,20 @@ function renderMidiPressedKeys(state: State): void {
 
   const pressed = midiState.getPressedNotes()
   for (let note of pressed.keys()) {
-    const canvasY = getNoteY(note, staff, staffTopY)
+    const fifths = getFifths(speedConfig.keySignature)
+    const pitch = spellPitch(note, fifths)
+    const canvasY = getNoteY(pitch, staff, staffTopY)
     let canvasX = getPlayNotesLineX() - 2
     drawMusicNote(ctx, canvasX, canvasY, 'red')
 
-    const key = getKey(note)
-    // is sharp
-    if (key.length === 2) {
-      ctx.fillStyle = 'black'
-      drawSymbol(ctx, glyphs.accidentalSharp, canvasX - 17, canvasY, STAFF_SPACE)
+    const accidental = getAccidentalGlyph(pitch, fifths)
+    if (accidental) {
+      drawSymbol(ctx, accidental, canvasX - 17, canvasY, STAFF_FIVE_LINES_HEIGHT * 0.8)
     }
     if (speedConfig.displayLetter) {
       ctx.font = `9px ${TEXT_FONT}`
       ctx.fillStyle = 'white'
-      ctx.fillText(key[0], canvasX, canvasY + 3)
+      ctx.fillText(pitch.step, canvasX, canvasY + 3)
     }
   }
 }

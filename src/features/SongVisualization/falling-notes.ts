@@ -5,7 +5,14 @@ import {
   handlePianoRollMousePress,
   PianoRollMeasurements,
 } from '@/features/drawing/piano'
-import { getFixedDoNoteFromKey, getKey, isBlack, transposeMidi } from '@/features/theory'
+import {
+  getFifths,
+  getFixedDoNoteFromKey,
+  getPitchName,
+  isBlack,
+  spellPitch,
+  transposeMidi,
+} from '@/features/theory'
 import type { SongMeasure, SongNote } from '@/types'
 import { clamp } from '@/utils'
 import midiState from '../midi'
@@ -22,6 +29,8 @@ import {
 } from './utils'
 
 const TEXT_FONT = 'monospace'
+const PITCH_CLASS_C = 0
+const PITCH_CLASS_F = 5
 const colors = {
   measure: 'rgba(255,255,255,0.06)',
   octaveLine: 'rgba(255,255,255,0.035)',
@@ -227,12 +236,12 @@ function renderOctaveRuler(state: State) {
   ctx.save()
   ctx.lineWidth = 2
   for (let [midiNote, { left }] of Object.entries(state.pianoMeasurements.lanes)) {
-    const key = getKey(+midiNote)
-    if (key === 'C') {
+    const pitchClass = +midiNote % 12
+    if (pitchClass === PITCH_CLASS_C) {
       ctx.strokeStyle = colors.octaveLine
       line(ctx, left - 2, 0, left, state.height)
     }
-    if (key === 'F') {
+    if (pitchClass === PITCH_CLASS_F) {
       ctx.strokeStyle = colors.measure
       line(ctx, left - 2, 0, left, state.height)
     }
@@ -266,7 +275,9 @@ export function renderFallingNote(note: SongNote, state: State): void {
     ctx.fillStyle = 'white'
     ctx.strokeStyle = 'black'
     ctx.textBaseline = 'bottom'
-    const key = getKey(transposed, state.keySignature)
+    const pitch =
+      state.spellings.get(note) ?? spellPitch(transposed, getFifths(state.keyAt(note.time)))
+    const key = getPitchName(pitch)
     const noteText = noteLabels === 'alphabetical' ? key : getFixedDoNoteFromKey(key)
     const padding = 1
     const maxWidth = width - padding * 2

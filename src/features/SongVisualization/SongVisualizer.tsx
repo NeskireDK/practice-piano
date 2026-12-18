@@ -1,10 +1,11 @@
 import { Canvas } from '@/components'
 import * as touchscroll from '@/features/SongVisualization/touchscroll'
-import { transposeKeySignature } from '@/features/theory'
+import { getKeyDetails, transposeKeySignature } from '@/features/theory'
 import { useSize } from '@/hooks'
 import { Hand, Song, SongConfig } from '@/types'
 import { LegacyRef, useEffect, useMemo, useRef } from 'react'
-import { getOpeningKey } from '../music-sheet/opening-key'
+import { getKeyAt, getKeySections } from '../music-sheet/opening-key'
+import { spellSong } from '../music-sheet/song-spelling'
 import { usePlayer } from '../player'
 import { GivenState, render } from './canvas-renderer'
 import { waitForImages } from './images'
@@ -53,16 +54,35 @@ function CanvasRenderer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [width, height]) as DOMRect
 
-  const openingKey = useMemo(() => song && getOpeningKey(song), [song])
+  const transpose = config.transpose ?? 0
+  const chosenKey = config.keySignature
+  const handSettingsKey = JSON.stringify(handSettings)
+  const keySections = useMemo(
+    () =>
+      song &&
+      getKeySections(song, chosenKey).map((section) => ({
+        ...section,
+        key: transposeKeySignature(section.key, transpose),
+      })),
+    [song, chosenKey, transpose],
+  )
+  const spellings = useMemo(
+    () =>
+      song
+        ? spellSong(song, {
+            hands: JSON.parse(handSettingsKey),
+            transpose,
+            keySignature: chosenKey,
+          })
+        : new Map(),
+    [song, handSettingsKey, transpose, chosenKey],
+  )
 
   function renderCanvas(ctx: CanvasRenderingContext2D, { width, height }: any) {
-    if (!song || !isReady.current) {
+    if (!song || !keySections || !isReady.current) {
       return
     }
 
-    const baseKeySignature = config.keySignature ?? openingKey
-    const transpose = config.transpose ?? 0
-    const effectiveKeySignature = baseKeySignature ?? 'C'
     const state: GivenState = {
       time: getTime(),
       visualization: config.visualization,
@@ -77,10 +97,11 @@ function CanvasRenderer({
       ctx,
       items: song.items,
       constrictView: !!constrictView,
-      keySignature: transposeKeySignature(effectiveKeySignature, transpose),
-      displayKeySignature: baseKeySignature
-        ? transposeKeySignature(baseKeySignature, transpose)
-        : undefined,
+      keyAt: (time) => getKeyAt(keySections, time),
+      mostKeyAccidentals: Math.max(
+        ...keySections.map(({ key }) => getKeyDetails(key).notes.length),
+      ),
+      spellings,
       timeSignature: song.timeSignature,
       canvasRect,
       selectedRange,

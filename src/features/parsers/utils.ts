@@ -1,17 +1,9 @@
 // Since this is called from Deno as well, we need to use relative paths.
 import { Song, Track } from '../../../src/types'
-import { getKey } from '../theory'
+import { spellPitch } from '../theory/pitch-spelling'
 
 export function getPitch(midiNote: number): { octave: number; step: string; alter: number } {
-  // e.g. Cb3
-  const key = getKey(midiNote)
-  if (!key) {
-    return { step: 'N/A', octave: -1, alter: 0 }
-  } else if (key[1] === 'b') {
-    return { step: key[0], octave: +key[2], alter: -1 }
-  } else {
-    return { step: key[0], octave: +key[1], alter: 0 }
-  }
+  return spellPitch(midiNote, 0)
 }
 
 export function isPiano(t: Track): boolean {

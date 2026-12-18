@@ -1,5 +1,5 @@
-import { KEY_SIGNATURE, NOTE_LABELS } from '@/features/theory'
-import { Hand, HandSettings, VisualizationMode } from '@/types'
+import { KEY_SIGNATURE, NOTE_LABELS, SpelledPitch } from '@/features/theory'
+import { Hand, HandSettings, SongNote, VisualizationMode } from '@/types'
 import { Player } from '../player'
 import { renderFallingVis } from './falling-notes'
 import { renderSheetVis } from './sheet'
@@ -19,8 +19,9 @@ export type GivenState = {
   ctx: CanvasRenderingContext2D
   items: CanvasItem[]
   constrictView?: boolean
-  keySignature: KEY_SIGNATURE
-  displayKeySignature?: KEY_SIGNATURE
+  keyAt: (time: number) => KEY_SIGNATURE
+  mostKeyAccidentals: number
+  spellings: Map<SongNote, SpelledPitch>
   timeSignature?: { numerator: number; denominator: number }
   canvasRect: DOMRect
   // TODO: snap to measures

@@ -1,4 +1,5 @@
 export * from './key-signature'
+export * from './pitch-spelling'
 export { default as glyphs } from './glyphs'
 
 const blackIndices = new Set([1, 3, 6, 8, 10])

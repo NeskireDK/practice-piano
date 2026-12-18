@@ -1,4 +1,12 @@
-import { getKey, getKeyDetails, getNote, getOctave, glyphs, KEY_SIGNATURE } from '@/features/theory'
+import {
+  getKeyAlter,
+  getKeyDetails,
+  getNote,
+  glyphs,
+  KEY_SIGNATURE,
+  SpelledPitch,
+  spellPitch,
+} from '@/features/theory'
 import { Clef } from '@/types'
 import { line } from './index'
 
@@ -9,6 +17,13 @@ export const PIXELS_PER_ROW = STAFF_FIVE_LINES_HEIGHT / 8
 const STAFF_LINE_WIDTH = 2
 export const PLAY_NOTES_WIDTH = 20
 const PLAY_NOTES_LINE_COLOR = 'rgba(110, 40, 251, 0.43)' // '#7029fb'
+const ACCIDENTAL_GLYPHS: Record<number, string> = {
+  [-2]: glyphs.accidentalDoubleFlat,
+  [-1]: glyphs.accidentalFlat,
+  0: glyphs.accidentalNatural,
+  1: glyphs.accidentalSharp,
+  2: glyphs.accidentalDoubleSharp,
+}
 const STEP_NUM: any = {
   A: 5, // A and B start at 0, so C1 < A1
   B: 6,
@@ -61,11 +76,10 @@ export function drawLedgerLines(
   x: number,
   width: number,
   staffTopY: number,
-  midiNote: number,
+  pitch: StaffPitch,
   clef: Clef,
-  keySignature?: KEY_SIGNATURE,
 ) {
-  let rowOffset = getRowOffset(midiNote, clef, keySignature)
+  let rowOffset = getRowOffset(pitch, clef)
   const direction = rowOffset < 0 ? -1 : 1
   // If note is odd, push it to even since only even rows have lines.
   if (Math.abs(rowOffset % 2) == 1) {
@@ -192,28 +206,30 @@ export function drawSymbol(
   ctx.restore()
 }
 
-// TODO: create an interval
-export function getNoteY(
-  midiNote: number,
-  clef: Clef,
-  staffTopY: number,
-  keySignature?: KEY_SIGNATURE,
-) {
-  return staffTopY + getOffset(midiNote, clef, keySignature)
+/** A spelled note, or a MIDI note written as in C major. */
+export type StaffPitch = number | SpelledPitch
+
+export function getNoteY(pitch: StaffPitch, clef: Clef, staffTopY: number) {
+  return staffTopY + getOffset(pitch, clef)
 }
 
-function getOffset(midiNote: number, clef: Clef, keySignature?: KEY_SIGNATURE) {
-  return getRowOffset(midiNote, clef, keySignature) * PIXELS_PER_ROW
-}
-function getRowOffset(midiNote: number, clef: Clef, keySignature?: KEY_SIGNATURE) {
-  return CLEFS[clef].topRow - getRow(midiNote, keySignature)
+/** The accidental a note needs beside it, or undefined when the key signature already says it. */
+export function getAccidentalGlyph(pitch: SpelledPitch, fifths: number): string | undefined {
+  return pitch.alter === getKeyAlter(pitch.step, fifths)
+    ? undefined
+    : ACCIDENTAL_GLYPHS[pitch.alter]
 }
 
-// There are 52 white keys. 7 (sortof) notes per octave (technically octaves go from C-C...so its 8).
-function getRow(midiNote: number, keySignature?: KEY_SIGNATURE): number {
-  let key = getKey(midiNote, keySignature)
-  let octave = getOctave(midiNote)
-  let step = key[0]
+function getOffset(pitch: StaffPitch, clef: Clef) {
+  return getRowOffset(pitch, clef) * PIXELS_PER_ROW
+}
+
+function getRowOffset(pitch: StaffPitch, clef: Clef) {
+  return CLEFS[clef].topRow - getRow(pitch)
+}
+
+function getRow(pitch: StaffPitch): number {
+  const { step, octave } = typeof pitch === 'number' ? spellPitch(pitch, 0) : pitch
   return octave * 7 + STEP_NUM[step]
 }
 

@@ -16,7 +16,7 @@ A MIDI file holds only notes, timing, key and meter, so the music sheet has no f
 
 This is a **modified version** of [Sightread](https://github.com/sightread/sightread), forked on 2026-12-15 from commit `3836a79`, the last public release before its development moved to a private repository. It is an independent project, not affiliated with or endorsed by Sightread Studio, LLC.
 
-Changes so far: new name and icon, Google Analytics and affiliate links removed, soundfonts served from this repository's releases, third-party license notices added, build and hosting scripts, your own song folder, the Music sheet view that follows your playing, and Sightread's scrolling staff view renamed to Smart sheet. What is planned is in [TODO.md](TODO.md). The git history has the details.
+Changes so far: new name and icon, Google Analytics and affiliate links removed, soundfonts served from this repository's releases, third-party license notices added, build and hosting scripts, your own song folder, the Music sheet view that follows your playing, Sightread's scrolling staff view renamed to Smart sheet, and one way of naming notes in every view that follows the key changes written in the song. What is planned is in [TODO.md](TODO.md). The git history has the details.
 
 ## Run it locally
 

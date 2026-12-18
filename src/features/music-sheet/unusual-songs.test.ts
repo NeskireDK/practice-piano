@@ -1,6 +1,7 @@
 import * as tonejs from '@tonejs/midi'
 import { parseMidi as readMidiFile, writeMidi } from 'midi-file'
 import parseMidi from '../parsers/parse-midi'
+import type { KEY_SIGNATURE } from '../theory'
 import { musicSheetToXml } from './musicxml'
 import { songToMusicSheet } from './song-to-music-sheet'
 
@@ -8,6 +9,7 @@ type UnusualSong = {
   notes: { midi: number; beat: number }[]
   meters?: { beat: number; timeSignature: [number, number] }[]
   keys?: { beat: number; sharps: number }[]
+  chosenKey?: KEY_SIGNATURE
 }
 
 /** The tonejs writer stores wrong key numbers, so they are corrected in the written file. */
@@ -19,7 +21,7 @@ function withKeySignatures(midi: Uint8Array, keys: { sharps: number }[]) {
   return new Uint8Array(writeMidi(file))
 }
 
-function toMusicSheet({ notes, meters = [], keys = [] }: UnusualSong) {
+function toMusicSheet({ notes, meters = [], keys = [], chosenKey }: UnusualSong) {
   const midi = new tonejs.Midi()
   const { ppq } = midi.header
   midi.header.timeSignatures = meters.map(({ beat, timeSignature }) => ({
@@ -36,7 +38,11 @@ function toMusicSheet({ notes, meters = [], keys = [] }: UnusualSong) {
     track.addNote({ midi, ticks: beat * ppq, durationTicks: ppq, velocity: 0.8 }),
   )
   const song = parseMidi(withKeySignatures(midi.toArray(), keys))
-  return songToMusicSheet(song, { hands: { 0: { hand: 'right' } }, transpose: 0 })
+  return songToMusicSheet(song, {
+    hands: { 0: { hand: 'right' } },
+    transpose: 0,
+    keySignature: chosenKey,
+  })
 }
 
 function countWrittenNotes(song: UnusualSong) {
@@ -63,6 +69,21 @@ describe('unusual songs', () => {
       { beat: 8, sharps: 4 },
     ]
     expect(toMusicSheet({ notes, keys }).measures.map(({ key }) => key)).toEqual(['F', 'F', 'E'])
+  })
+
+  it('lets a chosen key replace only the opening key', () => {
+    const notes = [60, 62, 64, 65, 67, 69, 71, 72, 64, 68, 71, 75].map((midi, beat) => ({
+      midi,
+      beat,
+    }))
+    const keys = [
+      { beat: 0, sharps: 0 },
+      { beat: 8, sharps: 4 },
+    ]
+    const keysByMeasure = toMusicSheet({ notes, keys, chosenKey: 'G' }).measures.map(
+      ({ key }) => key,
+    )
+    expect(keysByMeasure).toEqual(['G', 'G', 'E'])
   })
 
   it('does not guess the opening key from a few notes', () => {

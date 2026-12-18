@@ -1,8 +1,9 @@
+import type { SpelledPitch } from '@/features/theory'
 import type { Onset } from './onsets'
 
 export const UNITS_PER_QUARTER = 24
 
-export type TimedNote = { midiNote: number; start: number; end: number }
+export type TimedNote = { midiNote: number; start: number; end: number; spelling?: SpelledPitch }
 
 export type SheetMeasure = {
   start: number
@@ -17,6 +18,7 @@ export type StaffRhythm = {
   voices: [VoiceEntry[], VoiceEntry[]]
   tripletCells: Set<number>
   onsets: Onset[]
+  spellings: Map<string, SpelledPitch>
 }
 
 type Grid = { step: number; isTriplet: boolean; complexity: number }
@@ -36,6 +38,11 @@ const SHORTEST_NOTE = 3
 const LONGEST_FILLED_GAP = 12
 const LEGATO_OVERLAP_SHARE = 0.2
 const PLAYED_LENGTH_SHARES = [1, 0.95]
+
+/** Find a written note's spelling by where it starts on the sheet and its MIDI note. */
+export function getSpellingKey(start: number, midiNote: number) {
+  return `${start}:${midiNote}`
+}
 
 export function isCompoundMeter({ numerator, denominator }: SheetMeasure) {
   return denominator >= 8 && numerator % 3 === 0
@@ -227,7 +234,7 @@ function assignVoices(chordsByStart: VoiceEntry[][]): [VoiceEntry[], VoiceEntry[
 /** Turn played notes into written rhythm: on the beat grid, in one or two voices. */
 export function buildStaffRhythm(notes: TimedNote[], measures: SheetMeasure[]): StaffRhythm {
   if (measures.length === 0) {
-    return { voices: [[], []], tripletCells: new Set(), onsets: [] }
+    return { voices: [[], []], tripletCells: new Set(), onsets: [], spellings: new Map() }
   }
   const sorted = [...notes].sort((a, b) => a.start - b.start)
   const cells = buildCells(sorted, measures)
@@ -262,5 +269,10 @@ export function buildStaffRhythm(notes: TimedNote[], measures: SheetMeasure[]): 
     voices: assignVoices(chordsByStart),
     tripletCells: new Set(cells.filter((cell) => cell.grid.isTriplet).map((cell) => cell.start)),
     onsets: snapped.map((note) => ({ written: note.start, recorded: note.recorded })),
+    spellings: new Map(
+      snapped
+        .filter((note) => note.spelling)
+        .map((note) => [getSpellingKey(note.start, note.midiNote), note.spelling!]),
+    ),
   }
 }
