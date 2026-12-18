@@ -15,17 +15,18 @@ import {
   drawLedgerLines,
   drawMusicNote,
   drawSymbol,
+  getAccidentalGlyph,
   getNoteY,
   PLAY_NOTES_WIDTH,
 } from '../drawing/sheet'
 import midiState from '../midi'
 import { isHitNote, isMissedNote } from '../player'
 import {
+  getFifths,
   getFixedDoNoteFromKey,
-  getKey,
-  getKeyDetails,
   getNote,
-  glyphs,
+  SpelledPitch,
+  spellPitch,
   transposeMidi,
 } from '../theory'
 import { GivenState } from './canvas-renderer'
@@ -82,7 +83,8 @@ function getSheetItemsInView(state: State): CanvasItem[] {
 }
 
 function drawStaticsOverlay(state: State) {
-  const { ctx, displayKeySignature } = state
+  const { ctx } = state
+  const keySignature = state.keyAt(state.time)
   const overlayEnd = getPlayNotesLineX(state) - STAFF_SPACE * 2
   ctx.clearRect(0, 0, overlayEnd, state.height)
   ctx.fillStyle = 'black'
@@ -105,10 +107,8 @@ function drawStaticsOverlay(state: State) {
 
   drawGClef(ctx, getClefX(), trebleTopY)
   drawFClef(ctx, getClefX(), bassTopY)
-  if (displayKeySignature) {
-    drawKeySignature(ctx, getKeySignatureX(), trebleTopY, displayKeySignature, 'treble')
-    drawKeySignature(ctx, getKeySignatureX(), bassTopY, displayKeySignature, 'bass')
-  }
+  drawKeySignature(ctx, getKeySignatureX(), trebleTopY, keySignature, 'treble')
+  drawKeySignature(ctx, getKeySignatureX(), bassTopY, keySignature, 'bass')
 
   if (state.timeSignature) {
     const x = getTimeSignatureX(state)
@@ -146,10 +146,7 @@ function getKeySignatureX() {
 }
 
 function getTimeSignatureX(state: State) {
-  const fifths = state.displayKeySignature
-    ? getKeyDetails(state.displayKeySignature).notes.length
-    : 0
-  return getKeySignatureX() + fifths * STAFF_SPACE + STAFF_SPACE
+  return getKeySignatureX() + state.mostKeyAccidentals * STAFF_SPACE + STAFF_SPACE
 }
 
 function getPlayNotesLineX(state: State) {
@@ -214,14 +211,12 @@ function getLearnSongColorPrefix(
 }
 
 function renderLedgerLines(state: State, note: SongNote): void {
-  const { ctx, pps, keySignature } = state
+  const { ctx } = state
   const posX = getItemStartEnd(state, note).start
   const staff = state.hands?.[note.track].hand === 'right' ? 'treble' : 'bass'
   const staffTopY = staff === 'treble' ? getTrebleStaffTopY(state) : getBassStaffTopY(state)
   const playNotesLineX = getPlayNotesLineX(state)
   let canvasX = posX + playNotesLineX + PLAY_NOTES_WIDTH / 2
-  const transposed = getTransposedMidi(state, note)
-
   const ledgerGradient = ctx.createLinearGradient(
     playNotesLineX - STAFF_SPACE * 2,
     0,
@@ -238,14 +233,13 @@ function renderLedgerLines(state: State, note: SongNote): void {
     canvasX - STAFF_SPACE,
     STAFF_SPACE * 2,
     staffTopY,
-    transposed,
+    getSpelling(state, note),
     staff,
-    state.keySignature,
   )
 }
 
 function renderSheetNote(state: State, note: SongNote): void {
-  const { ctx, pps, keySignature } = state
+  const { ctx, pps } = state
   ctx.save()
   const length = Math.round(pps * note.duration)
   const posX = getItemStartEnd(state, note).start
@@ -254,13 +248,12 @@ function renderSheetNote(state: State, note: SongNote): void {
   const staffTopY = staff === 'treble' ? getTrebleStaffTopY(state) : getBassStaffTopY(state)
   const playNotesLineX = getPlayNotesLineX(state)
   let canvasX = posX + playNotesLineX + PLAY_NOTES_WIDTH / 2
-  const transposed = getTransposedMidi(state, note)
-  let canvasY = getNoteY(transposed, staff, staffTopY, keySignature)
+  const pitch = getSpelling(state, note)
+  let canvasY = getNoteY(pitch, staff, staffTopY)
 
-  const key = getKey(transposed, state.keySignature)
   const prefix = state.game
-    ? getGameColorPrefix(state, note, canvasX, state.coloredNotes, key[0])
-    : getLearnSongColorPrefix(state, note, canvasX, state.coloredNotes, key[0])
+    ? getGameColorPrefix(state, note, canvasX, state.coloredNotes, pitch.step)
+    : getLearnSongColorPrefix(state, note, canvasX, state.coloredNotes, pitch.step)
 
   const trailLength = length - STAFF_SPACE
   const trailHeight = 10
@@ -284,16 +277,15 @@ function renderSheetNote(state: State, note: SongNote): void {
   }
 
   drawMusicNote(ctx, canvasX, canvasY, noteGradient)
-  const accidental = key.length == 2 && key[1]
+  const accidental = getAccidentalGlyph(pitch, getFifths(state.keyAt(note.time)))
   if (accidental) {
-    const symbol = accidental === '#' ? glyphs.accidentalSharp : glyphs.accidentalFlat
     const symbolX = canvasX - (STAFF_SPACE + 8)
-    drawSymbol(ctx, symbol, symbolX, canvasY, STAFF_FIVE_LINES_HEIGHT * 0.8, noteGradient)
+    drawSymbol(ctx, accidental, symbolX, canvasY, STAFF_FIVE_LINES_HEIGHT * 0.8, noteGradient)
   }
   if (state.noteLabels !== 'none') {
     ctx.font = `9px ${TEXT_FONT}`
     ctx.fillStyle = 'white'
-    const step = key[0]
+    const { step } = pitch
     const noteText = state.noteLabels === 'alphabetical' ? step : getFixedDoNoteFromKey(step)
     const xOffset = state.noteLabels === 'alphabetical' ? 0 : 3
     ctx.fillText(noteText, canvasX - xOffset, canvasY + 3)
@@ -334,26 +326,26 @@ function renderMidiPressedKeys(state: State, inRange: (SongNote | SongMeasure)[]
     }
 
     const staffTopY = staff === 'bass' ? getBassStaffTopY(state) : getTrebleStaffTopY(state)
-    const canvasY = getNoteY(note, staff, staffTopY, state.keySignature)
+    const fifths = getFifths(state.keyAt(state.time))
+    const pitch = inRangeNote ? getSpelling(state, inRangeNote) : spellPitch(note, fifths)
+    const canvasY = getNoteY(pitch, staff, staffTopY)
     let canvasX = getPlayNotesLineX(state) - 2
-    const key = getKey(note, state.keySignature)
+    const { step } = pitch
     drawMusicNote(
       ctx,
       canvasX,
       canvasY,
-      state.coloredNotes ? `rgba(${getNoteColor(true, key[0])},1)` : 'red',
+      state.coloredNotes ? `rgba(${getNoteColor(true, step)},1)` : 'red',
     )
 
-    // Draw accidental (sharp or flat)
-    if (key.length === 2) {
-      const symbolColor = state.coloredNotes ? `rgba(${getNoteColor(true, key[0])},1)` : 'black'
-      const accidental = key[1] === '#' ? glyphs.accidentalSharp : glyphs.accidentalFlat
+    const accidental = getAccidentalGlyph(pitch, fifths)
+    if (accidental) {
+      const symbolColor = state.coloredNotes ? `rgba(${getNoteColor(true, step)},1)` : 'black'
       drawSymbol(ctx, accidental, canvasX - 24, canvasY, STAFF_FIVE_LINES_HEIGHT * 0.6, symbolColor)
     }
     if (state.noteLabels !== 'none') {
       ctx.font = `9px ${TEXT_FONT}`
       ctx.fillStyle = 'white'
-      const step = key[0]
       const noteText = state.noteLabels === 'alphabetical' ? step : getFixedDoNoteFromKey(step)
       ctx.fillText(noteText, canvasX, canvasY + 3)
     }
@@ -362,6 +354,13 @@ function renderMidiPressedKeys(state: State, inRange: (SongNote | SongMeasure)[]
 
 function getTransposedMidi(state: State, note: SongNote) {
   return transposeMidi(note.midiNote, state.transpose)
+}
+
+function getSpelling(state: State, note: SongNote): SpelledPitch {
+  return (
+    state.spellings.get(note) ??
+    spellPitch(getTransposedMidi(state, note), getFifths(state.keyAt(note.time)))
+  )
 }
 
 function fadeColorToWhite(color: string, gradient: any) {

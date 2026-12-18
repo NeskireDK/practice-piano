@@ -2,11 +2,12 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
 import parseMidi from '../parsers/parse-midi'
 import { getDefaultSongSettings, getHandSettings } from '../SongVisualization/utils'
+import { inferKeySignature, spellPitch } from '../theory/pitch-spelling'
 import { DrawnSystem, getScrollTarget } from './music-sheet-layout'
 import { musicSheetToXml } from './musicxml'
 import { splitIntoNoteValues } from './note-values'
-import { inferKeySignature, spellPitch } from './pitch-spelling'
 import { buildStaffRhythm, SheetMeasure } from './rhythm'
+import { spellSong } from './song-spelling'
 import { songToMusicSheet } from './song-to-music-sheet'
 
 const COMMON_TIME: SheetMeasure = { start: 0, length: 96, numerator: 4, denominator: 4 }
@@ -86,6 +87,27 @@ describe('musicSheetToXml', () => {
         }
         expect(new Set(lengthByVoice.values())).toEqual(new Set([musicSheet.measures[i].length]))
       })
+    })
+  }
+})
+
+describe('spellSong', () => {
+  for (const file of readdirSync(SONG_DIR).filter((name) => name.endsWith('.mid'))) {
+    it(`writes ${file} on the music sheet as every other view names it`, () => {
+      const song = parseMidi(new Uint8Array(readFileSync(`${SONG_DIR}/${file}`)))
+      const hands = getHandSettings(getDefaultSongSettings(song))
+      const options = { hands, transpose: 3 }
+      const namesBySong = new Set(
+        [...spellSong(song, options).values()].map((p) => `${p.step}${p.alter}${p.octave}`),
+      )
+      const { window } = new JSDOM(musicSheetToXml(songToMusicSheet(song, options)), {
+        contentType: 'text/xml',
+      })
+      const namesOnSheet = [...window.document.querySelectorAll('note pitch')].map((pitch) => {
+        const read = (tag: string) => pitch.querySelector(tag)?.textContent ?? '0'
+        return `${read('step')}${read('alter')}${read('octave')}`
+      })
+      expect(namesOnSheet.filter((name) => !namesBySong.has(name))).toEqual([])
     })
   }
 })

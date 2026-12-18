@@ -1,9 +1,10 @@
+import { getFifths, spellChordRoot, SpelledPitch, spellPitch } from '../theory/pitch-spelling'
 import type { BassChord } from './bass-chords'
 import { PlacedValue, splitIntoNoteValues } from './note-values'
-import { getFifths, spellPitch } from './pitch-spelling'
 import {
   getBeatLength,
   getCellLength,
+  getSpellingKey,
   isCompoundMeter,
   UNITS_PER_QUARTER,
   VoiceEntry,
@@ -15,7 +16,7 @@ type BeamState = 'begin' | 'continue' | 'end'
 
 type WrittenNote = PlacedValue & {
   midiNotes: number[]
-  neighbors: number[]
+  spellings: SpelledPitch[]
   isTiedFromPrevious: boolean
   isTiedToNext: boolean
   isHidden: boolean
@@ -40,8 +41,9 @@ function writeVoice(
   entries: VoiceEntry[],
   otherEntries: VoiceEntry[],
   measure: KeyedMeasure,
-  tripletCells: Set<number>,
+  staff: Staff,
 ): WrittenNote[] {
+  const { tripletCells } = staff
   const measureEnd = measure.start + measure.length
   const split = (start: number, end: number) =>
     splitIntoNoteValues(start, end, measure, tripletCells)
@@ -49,7 +51,7 @@ function writeVoice(
     split(start, end).map((value) => ({
       ...value,
       midiNotes: [],
-      neighbors: [],
+      spellings: [],
       isTiedFromPrevious: false,
       isTiedToNext: false,
       isHidden: otherEntries.some((entry) => overlaps(entry, start, end)),
@@ -57,8 +59,14 @@ function writeVoice(
 
   const written: WrittenNote[] = []
   let position = measure.start
-  entries.forEach((entry, i) => {
-    const neighbors = [entries[i - 1], entries[i + 1]].flatMap((other) => other?.midiNotes ?? [])
+  const spell = (entry: VoiceEntry) =>
+    entry.midiNotes.map(
+      (midiNote) =>
+        staff.spellings.get(getSpellingKey(entry.start, midiNote)) ??
+        spellPitch(midiNote, getFifths(measure.key)),
+    )
+  entries.forEach((entry) => {
+    const spellings = spell(entry)
     const start = Math.max(entry.start, measure.start)
     const end = Math.min(entry.end, measureEnd)
     written.push(...writeRest(position, start))
@@ -66,7 +74,7 @@ function writeVoice(
       written.push({
         ...value,
         midiNotes: entry.midiNotes,
-        neighbors,
+        spellings,
         isTiedFromPrevious: value.start > entry.start,
         isTiedToNext: value.start + value.length < entry.end,
         isHidden: false,
@@ -129,7 +137,7 @@ function addTuplets(notes: WrittenNote[], measure: KeyedMeasure) {
   })
 }
 
-function noteToXml(note: WrittenNote, slice: VoiceSlice, fifths: number): string {
+function noteToXml(note: WrittenNote, slice: VoiceSlice): string {
   const isRest = note.midiNotes.length === 0
   const pitches = isRest ? [undefined] : note.midiNotes
   const tieTypes = [
@@ -144,7 +152,7 @@ function noteToXml(note: WrittenNote, slice: VoiceSlice, fifths: number): string
       return [
         note.isHidden ? '<note print-object="no">' : '<note>',
         isFirst ? '' : '<chord/>',
-        midiNote === undefined ? '<rest/>' : pitchToXml(midiNote, fifths, note.neighbors),
+        midiNote === undefined ? '<rest/>' : pitchToXml(note.spellings[chordIndex]),
         `<duration>${note.length}</duration>`,
         tieTypes.map((type) => `<tie type="${type}"/>`).join(''),
         `<voice>${slice.number}</voice>`,
@@ -163,8 +171,7 @@ function noteToXml(note: WrittenNote, slice: VoiceSlice, fifths: number): string
     .join('')
 }
 
-function pitchToXml(midiNote: number, fifths: number, neighbors: number[]) {
-  const { step, alter, octave } = spellPitch(midiNote, fifths, neighbors)
+function pitchToXml({ step, alter, octave }: SpelledPitch) {
   const alterXml = alter === 0 ? '' : `<alter>${alter}</alter>`
   return `<pitch><step>${step}</step>${alterXml}<octave>${octave}</octave></pitch>`
 }
@@ -198,15 +205,15 @@ function staffToXml(staff: Staff, staffIndex: number, measure: KeyedMeasure): st
         return emptyMeasureXml(slice, measure)
       }
       const otherEntries = slices.filter((other) => other !== slice).flatMap((o) => o.entries)
-      return writeVoice(slice.entries, otherEntries, measure, staff.tripletCells)
-        .map((note) => noteToXml(note, slice, getFifths(measure.key)))
+      return writeVoice(slice.entries, otherEntries, measure, staff)
+        .map((note) => noteToXml(note, slice))
         .join('')
     })
     .join(`<backup><duration>${measure.length}</duration></backup>`)
 }
 
 function rootToXml(pitchClass: number, fifths: number, part: 'root' | 'bass') {
-  const { step, alter } = spellPitch(pitchClass, fifths)
+  const { step, alter } = spellChordRoot(pitchClass, fifths)
   const alterXml = alter === 0 ? '' : `<${part}-alter>${alter}</${part}-alter>`
   return `<${part}><${part}-step>${step}</${part}-step>${alterXml}</${part}>`
 }

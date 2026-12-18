@@ -35,27 +35,6 @@ export type KeyDetails = {
   notes: Note[]
 }
 
-const keyToNotes: { [sig in KEY_SIGNATURE]: string[] } = {
-  // Sharps
-  C: ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'],
-  G: ['C', 'C#', 'D', 'D#', 'E', 'F♮', 'F', 'G', 'G#', 'A', 'A#', 'B'],
-  D: ['C♮', 'C', 'D', 'D#', 'E', 'F♮', 'F', 'G', 'G#', 'A', 'A#', 'B'],
-  A: ['C♮', 'C', 'D', 'D#', 'E', 'F♮', 'F', 'G♮', 'G', 'A', 'A#', 'B'],
-  E: ['C♮', 'C', 'D♮', 'D', 'E', 'F♮', 'F', 'G♮', 'G', 'A', 'A#', 'B'],
-  B: ['C♮', 'C', 'D♮', 'D', 'E', 'F♮', 'F', 'G♮', 'G', 'A♮', 'A', 'B'],
-  'F#': ['C♮', 'C', 'D♮', 'D', 'E♮', 'E', 'F', 'G♮', 'G', 'A♮', 'A', 'B'],
-  'C#': ['B', 'C', 'D♮', 'D', 'E♮', 'E', 'F', 'G♮', 'G', 'A♮', 'A', 'B♮'],
-
-  // Flats
-  F: ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B', 'B♮'],
-  Bb: ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'],
-  Eb: ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'],
-  Ab: ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'],
-  Db: ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'],
-  Gb: ['C♭', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'],
-  Cb: ['C♭', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'],
-}
-
 let keyDetailsMap: KeyAlterationMap = getKeyDetailsMap()
 function getKeyDetailsMap(): KeyAlterationMap {
   const alterMap: KeyAlterationMap = {
@@ -217,10 +196,6 @@ export function getNote(key: string): number {
   return keyToNote[key]
 }
 
-export function getKey(note: number, keySignature: KEY_SIGNATURE = 'C'): string {
-  return keyToNotes[keySignature][note % 12]
-}
-
 export function getOctave(note: number): number {
   return Math.floor((note - 12) / 12)
 }
@@ -238,8 +213,5 @@ const alphabetToFixedDoKey: { [key: string]: string } = {
 }
 
 export function getFixedDoNoteFromKey(key: string): string {
-  const step = key[0]
-  const accidental = key.length === 2 ? key[1] : undefined
-
-  return `${alphabetToFixedDoKey[step] ?? step}${accidental ?? ''}`
+  return `${alphabetToFixedDoKey[key[0]] ?? key[0]}${key.slice(1)}`
 }

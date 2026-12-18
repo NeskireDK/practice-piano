@@ -1,5 +1,5 @@
 import { roundCorner, roundRect } from '@/features/drawing'
-import { getKey, getOctave, isBlack, isWhite } from '@/features/theory'
+import { getOctave, isBlack, isWhite } from '@/features/theory'
 import { isNumber } from '@/utils'
 import midiState from '../midi'
 import { isPointerDown } from '../pointer'
@@ -101,7 +101,7 @@ export async function drawPianoRoll(
       topRadius: 0,
       bottomRadius: width / 10,
     })
-    const isC = getKey(+midiNote) == 'C'
+    const isC = +midiNote % 12 === 0
     if (isC) {
       const octave = getOctave(+midiNote)
       ctx.fillStyle = 'rgb(190,190,190)'

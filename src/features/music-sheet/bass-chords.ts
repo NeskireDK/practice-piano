@@ -1,4 +1,4 @@
-import { getFifths, MAJOR_SCALE } from './pitch-spelling'
+import { getFifths, MAJOR_SCALE } from '../theory/pitch-spelling'
 import { getBeatLength, SheetMeasure, TimedNote } from './rhythm'
 import type { KeyedMeasure } from './song-to-music-sheet'
 
